@@ -1,0 +1,147 @@
+//! Snippet expansion logic, independent of the OS keyboard hook.
+//!
+//! The hook feeds typed characters into `Expander::push`. When the recent
+//! characters end with a snippet keyword, `push` returns that snippet so the
+//! caller can erase the keyword and paste the expanded text.
+
+use crate::settings::Snippet;
+use chrono::{DateTime, Local};
+
+const MAX_BUFFER: usize = 64;
+
+#[derive(Default)]
+pub struct Expander {
+    buffer: String,
+    /// Sorted longest keyword first so ";sig2" wins over ";sig".
+    snippets: Vec<Snippet>,
+}
+
+impl Expander {
+    pub fn set_snippets(&mut self, snippets: &[Snippet]) {
+        let mut list: Vec<Snippet> = snippets.iter().filter(|s| !s.keyword.trim().is_empty()).cloned().collect();
+        list.sort_by(|a, b| b.keyword.chars().count().cmp(&a.keyword.chars().count()));
+        self.snippets = list;
+        self.buffer.clear();
+    }
+
+    /// Feed one typed character. Returns a snippet when its keyword was just completed.
+    pub fn push(&mut self, c: char) -> Option<Snippet> {
+        self.buffer.push(c);
+        if self.buffer.chars().count() > MAX_BUFFER {
+            let cut = self.buffer.char_indices().nth(self.buffer.chars().count() - MAX_BUFFER).map(|(i, _)| i).unwrap_or(0);
+            self.buffer.drain(..cut);
+        }
+        let hit = self.snippets.iter().find(|s| self.buffer.ends_with(&s.keyword)).cloned();
+        if hit.is_some() {
+            self.buffer.clear();
+        }
+        hit
+    }
+
+    pub fn backspace(&mut self) {
+        self.buffer.pop();
+    }
+
+    /// Called for anything that moves the caret or changes focus (arrows,
+    /// Enter, mouse clicks, shortcuts): the typed run is no longer contiguous.
+    pub fn reset(&mut self) {
+        self.buffer.clear();
+    }
+}
+
+/// Snippet text with placeholders filled in, plus how many characters the
+/// caret must move left afterwards to land on `{cursor}`.
+pub struct Rendered {
+    pub text: String,
+    pub cursor_back: usize,
+}
+
+pub fn render(template: &str, clipboard: &str, now: DateTime<Local>) -> Rendered {
+    let text = template
+        .replace("{longdate}", &now.format("%B %-d, %Y").to_string())
+        .replace("{datetime}", &now.format("%-m/%-d/%Y %-I:%M %p").to_string())
+        .replace("{date}", &now.format("%-m/%-d/%Y").to_string())
+        .replace("{time}", &now.format("%-I:%M %p").to_string())
+        .replace("{clipboard}", clipboard);
+    match text.find("{cursor}") {
+        Some(at) => {
+            let before = &text[..at];
+            let after = &text[at + "{cursor}".len()..];
+            let after = after.replace("{cursor}", "");
+            Rendered { cursor_back: after.chars().count(), text: format!("{before}{after}") }
+        }
+        None => Rendered { text, cursor_back: 0 },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn snip(keyword: &str, text: &str) -> Snippet {
+        Snippet { id: keyword.into(), name: keyword.into(), keyword: keyword.into(), text: text.into() }
+    }
+
+    fn typed(e: &mut Expander, s: &str) -> Option<Snippet> {
+        let mut last = None;
+        for c in s.chars() {
+            last = e.push(c);
+        }
+        last
+    }
+
+    #[test]
+    fn matches_keyword_at_end_of_typing() {
+        let mut e = Expander::default();
+        e.set_snippets(&[snip(";thx", "Thanks!")]);
+        assert!(typed(&mut e, "hello ;th").is_none());
+        assert_eq!(e.push('x').unwrap().text, "Thanks!");
+        // Buffer cleared after a match: typing "x" again must not re-fire.
+        assert!(e.push('x').is_none());
+    }
+
+    #[test]
+    fn longest_keyword_wins() {
+        let mut e = Expander::default();
+        e.set_snippets(&[snip("sig", "short"), snip(";sig", "long")]);
+        assert_eq!(typed(&mut e, ";sig").unwrap().text, "long");
+    }
+
+    #[test]
+    fn backspace_and_reset() {
+        let mut e = Expander::default();
+        e.set_snippets(&[snip(";a", "A")]);
+        typed(&mut e, ";b");
+        e.backspace();
+        assert!(e.push('a').is_some());
+        typed(&mut e, ";");
+        e.reset();
+        assert!(e.push('a').is_none());
+    }
+
+    #[test]
+    fn empty_keywords_ignored() {
+        let mut e = Expander::default();
+        e.set_snippets(&[snip("", "never")]);
+        assert!(typed(&mut e, "anything").is_none());
+    }
+
+    #[test]
+    fn long_typing_keeps_working() {
+        let mut e = Expander::default();
+        e.set_snippets(&[snip(";é", "accent")]);
+        typed(&mut e, &"ü".repeat(500));
+        assert!(typed(&mut e, ";é").is_some());
+    }
+
+    #[test]
+    fn placeholders_and_cursor() {
+        let now = Local.with_ymd_and_hms(2026, 12, 7, 15, 4, 0).unwrap();
+        let r = render("Hi {cursor}, on {date} ({longdate}) at {time}: {clipboard}", "ABC", now);
+        assert_eq!(r.text, "Hi , on 12/7/2026 (December 7, 2026) at 3:04 PM: ABC");
+        assert_eq!(r.cursor_back, r.text.chars().count() - 3);
+        let plain = render("no cursor", "", now);
+        assert_eq!(plain.cursor_back, 0);
+    }
+}

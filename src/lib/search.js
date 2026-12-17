@@ -1,0 +1,20 @@
+// Web search keywords: "dhl 1234" -> DHL tracking URL for 1234.
+
+/**
+ * Returns { search, query, url } when the text starts with an enabled
+ * keyword. url is null while only the keyword has been typed.
+ */
+export function matchSearch(text, searches) {
+  const m = /^(\S+)(?:\s+(.*))?$/.exec(text.trimStart());
+  if (!m) return null;
+  const kw = m[1].toLowerCase();
+  const search = searches.find((s) => s.enabled && s.keyword.toLowerCase() === kw);
+  if (!search) return null;
+  const query = (m[2] || '').trim();
+  return { search, query, url: query ? buildUrl(search.url, query) : null };
+}
+
+export function buildUrl(template, query) {
+  const q = encodeURIComponent(query);
+  return template.includes('{query}') ? template.split('{query}').join(q) : template + q;
+}

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Resto Launcher Settings</title>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <nav class="side">
+    <div class="brand">
+      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+      Resto Launcher
+    </div>
+    <button data-tab="general" class="on">General</button>
+    <button data-tab="snippets">Snippets</button>
+    <button data-tab="searches">Web Searches</button>
+    <button data-tab="clipboard">Clipboard</button>
+    <button data-tab="files">Files</button>
+    <button data-tab="help">Cheat Sheet</button>
+    <div class="side-foot"><span id="saved"></span><span id="version"></span></div>
+  </nav>
+
+  <main>
+    <!-- General -->
+    <section id="tab-general">
+      <h1>General</h1>
+      <div id="perm-box" class="notice" hidden></div>
+      <div id="hotkey-errors" class="notice warn" hidden></div>
+      <div class="field">
+        <label>Open launcher</label>
+        <input class="hotkey" data-key="hotkey" readonly />
+        <p class="help">Click the box, then press the key combination you want.</p>
+      </div>
+      <div class="field">
+        <label>Open clipboard history</label>
+        <input class="hotkey" data-key="clipboard_hotkey" readonly />
+      </div>
+      <label class="check"><input type="checkbox" data-key="snippet_expansion" /> Expand snippets as I type in any app</label>
+      <label class="check"><input type="checkbox" data-key="launch_at_login" /> Start Resto Launcher when I log in</label>
+    </section>
+
+    <!-- Snippets -->
+    <section id="tab-snippets" hidden>
+      <h1>Snippets</h1>
+      <p class="lead">Type a snippet's keyword anywhere (email, Slack, a browser form) and it's replaced with the full text. Or open the launcher, type <kbd>snip</kbd> and a space, and pick one.</p>
+      <div class="split">
+        <div class="list-pane">
+          <input id="snip-filter" type="search" placeholder="Filter snippets" />
+          <ul id="snip-list" class="pick-list"></ul>
+          <div class="row-buttons">
+            <button id="snip-new" class="primary">+ New snippet</button>
+          </div>
+          <div class="row-buttons">
+            <button id="snip-import">Import…</button>
+            <button id="snip-export">Export</button>
+          </div>
+        </div>
+        <div id="snip-editor" class="editor-pane">
+          <div class="field">
+            <label>Name</label>
+            <input id="snip-name" placeholder="e.g. Order thank-you" />
+          </div>
+          <div class="field">
+            <label>Keyword</label>
+            <input id="snip-keyword" placeholder="e.g. ;thx" />
+            <p class="help">Start keywords with a symbol like <code>;</code> so they never fire by accident while typing normal words.</p>
+            <p id="snip-warning" class="help warn-text" hidden></p>
+          </div>
+          <div class="field grow">
+            <label>Text</label>
+            <textarea id="snip-text" placeholder="The text to insert"></textarea>
+            <div class="placeholders">
+              Insert:
+              <button data-ph="{cursor}" title="Where the cursor lands after the snippet is inserted">cursor</button>
+              <button data-ph="{clipboard}" title="Whatever is on your clipboard">clipboard</button>
+              <button data-ph="{date}" title="12/17/2026">date</button>
+              <button data-ph="{longdate}" title="December 17, 2026">long date</button>
+              <button data-ph="{time}" title="3:45 PM">time</button>
+            </div>
+          </div>
+          <div class="row-buttons end">
+            <button id="snip-delete" class="danger">Delete snippet</button>
+          </div>
+        </div>
+        <div id="snip-empty" class="editor-pane empty-state" hidden>Pick a snippet on the left, or create a new one.</div>
+      </div>
+    </section>
+
+    <!-- Web searches -->
+    <section id="tab-searches" hidden>
+      <h1>Web Searches</h1>
+      <p class="lead">Type a keyword, a space, then your search. For example <kbd>dhl 1234567890</kbd> opens DHL tracking for that number. Put <code>{query}</code> in the URL where the search text goes.</p>
+      <table class="grid">
+        <thead><tr><th></th><th>Keyword</th><th>Name</th><th>URL</th><th></th></tr></thead>
+        <tbody id="search-rows"></tbody>
+      </table>
+      <div class="row-buttons">
+        <button id="search-new" class="primary">+ Add search</button>
+        <button id="search-import">Import…</button>
+        <button id="search-export">Export</button>
+      </div>
+      <div class="field narrow">
+        <label>When nothing else matches, offer</label>
+        <select id="fallback"></select>
+      </div>
+    </section>
+
+    <!-- Clipboard -->
+    <section id="tab-clipboard" hidden>
+      <h1>Clipboard History</h1>
+      <p class="lead">Everything you copy is kept here so you can paste it again later. Open it with the hotkey, or type <kbd>clip</kbd> and a space in the launcher. Passwords copied from password managers are skipped.</p>
+      <label class="check"><input type="checkbox" data-key="clipboard_enabled" /> Keep clipboard history</label>
+      <div class="field narrow">
+        <label>Keep the last</label>
+        <select data-key="clipboard_max" data-number="1">
+          <option value="50">50 items</option>
+          <option value="100">100 items</option>
+          <option value="200">200 items</option>
+          <option value="500">500 items</option>
+          <option value="1000">1,000 items</option>
+        </select>
+      </div>
+      <button id="clip-clear" class="danger">Clear clipboard history</button>
+    </section>
+
+    <!-- Files -->
+    <section id="tab-files" hidden>
+      <h1>Files</h1>
+      <p class="lead">These folders are searched when you type in the launcher. Leave the list empty to use Desktop, Documents and Downloads.</p>
+      <ul id="root-list" class="pick-list static"></ul>
+      <div class="row-buttons">
+        <button id="root-add" class="primary">+ Add folder…</button>
+        <button id="reindex">Rebuild index now</button>
+        <span id="index-count" class="help"></span>
+      </div>
+      <label class="check"><input type="checkbox" data-key="include_apps" /> Include installed apps</label>
+    </section>
+
+    <!-- Help -->
+    <section id="tab-help" hidden>
+      <h1>Cheat Sheet</h1>
+      <table class="cheat">
+        <tr><td><kbd id="cheat-hotkey"></kbd></td><td>Open the launcher</td></tr>
+        <tr><td><kbd>report</kbd></td><td>Find files and apps named “report”. <kbd>↵</kbd> opens, <kbd class="mod"></kbd><kbd>↵</kbd> shows it in its folder</td></tr>
+        <tr><td><kbd>⇧ Shift</kbd></td><td>Tap Shift to preview the selected file. Tap again to close</td></tr>
+        <tr><td>drag</td><td>Drag a file from the results straight into an email, Slack or a browser upload</td></tr>
+        <tr><td><kbd>find report</kbd></td><td>Same search, but <kbd>↵</kbd> shows the file in its folder</td></tr>
+        <tr><td><kbd>dhl 1234</kbd></td><td>Search a website: see Web Searches for the keywords</td></tr>
+        <tr><td><kbd>250*1.08</kbd></td><td>Calculator. <kbd>↵</kbd> copies the answer. Also <kbd>15% of 80</kbd></td></tr>
+        <tr><td><kbd>cal</kbd></td><td>This month's calendar. <kbd>cal next</kbd>, <kbd>cal march</kbd>, <kbd>← →</kbd> to flip months</td></tr>
+        <tr><td><kbd>clip</kbd> + space</td><td>Clipboard history (or <kbd id="cheat-cliphotkey"></kbd>)</td></tr>
+        <tr><td><kbd>snip</kbd> + space</td><td>Browse and paste snippets</td></tr>
+        <tr><td><kbd class="mod"></kbd><kbd>1</kbd>–<kbd>9</kbd></td><td>Pick a result by number</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close</td></tr>
+      </table>
+    </section>
+  </main>
+
+  <input id="file-input" type="file" accept=".json,application/json" hidden />
+  <script type="module" src="settings.js"></script>
+</body>
+</html>
