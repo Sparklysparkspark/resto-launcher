@@ -5,7 +5,10 @@ mod clipboard;
 mod expander;
 mod files;
 mod keyhook;
+#[cfg(target_os = "macos")]
+mod quicklook;
 mod settings;
+mod updater;
 
 use clipboard::ClipStore;
 use expander::Expander;
@@ -16,7 +19,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
-use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
@@ -25,6 +28,8 @@ use tauri_plugin_opener::OpenerExt;
 
 const LAUNCHER: &str = "launcher";
 const SETTINGS: &str = "settings";
+#[cfg(not(target_os = "macos"))]
+const PREVIEW: &str = "preview";
 const LAUNCHER_WIDTH: f64 = 700.0;
 
 struct AppState {
@@ -41,6 +46,64 @@ struct AppState {
     hotkey_ids: Mutex<(Option<u32>, Option<u32>)>,
     hook_started: AtomicBool,
     hotkey_errors: Mutex<Vec<String>>,
+    /// The file the big preview is showing (Windows preview window pulls it on load).
+    preview_target: Mutex<Option<PreviewTarget>>,
+    update_status: Mutex<updater::UpdateStatus>,
+    tray_update_item: Mutex<Option<MenuItem<tauri::Wry>>>,
+}
+
+/// Record the latest update check and reflect it in the tray menu and Settings.
+fn set_update_status(app: &AppHandle, status: updater::UpdateStatus) {
+    let st = state(app);
+    if let Some(item) = st.tray_update_item.lock().unwrap().as_ref() {
+        let text = match &status.available {
+            Some(v) => format!("Install Update (v{v}) and Restart"),
+            None => "Check for Updates…".to_string(),
+        };
+        let _ = item.set_text(text);
+    }
+    *st.update_status.lock().unwrap() = status.clone();
+    let _ = app.emit("update-status", status);
+}
+
+/// Tray menu: install if an update is known, otherwise check and say what happened.
+fn tray_update_clicked(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let known = state(&app).update_status.lock().unwrap().available.clone();
+        let status = if known.is_some() { None } else { Some(updater::check(&app).await) };
+        use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+        match status {
+            Some(s) if s.available.is_none() => {
+                let msg = s.error.unwrap_or_else(|| format!("You're on the latest version ({}).", s.current));
+                app.dialog().message(msg).title("Resto Launcher").show(|_| {});
+            }
+            _ => {
+                let v = state(&app).update_status.lock().unwrap().available.clone().unwrap_or_default();
+                let app2 = app.clone();
+                app.dialog()
+                    .message(format!("Version {v} is available. Install it now? Resto Launcher will restart."))
+                    .title("Update Resto Launcher")
+                    .buttons(MessageDialogButtons::OkCancelCustom("Update & Restart".into(), "Later".into()))
+                    .show(move |yes| {
+                        if yes {
+                            tauri::async_runtime::spawn(async move {
+                                if let Err(e) = updater::install(&app2).await {
+                                    app2.dialog().message(e).title("Update failed").show(|_| {});
+                                }
+                            });
+                        }
+                    });
+            }
+        }
+    });
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct PreviewTarget {
+    path: String,
+    name: String,
+    kind: String,
 }
 
 type State<'a> = tauri::State<'a, Arc<AppState>>;
@@ -88,6 +151,7 @@ fn show_launcher(app: &AppHandle, mode: &str) {
 }
 
 fn hide_launcher_inner(app: &AppHandle) {
+    preview_close_inner(app);
     let st = state(app);
     if let Some(w) = launcher(app) {
         let _ = w.hide();
@@ -220,7 +284,8 @@ fn start_keyhook(app: &AppHandle) {
                 };
                 drop(ex);
                 if let Some(snippet) = hit {
-                    expand_in_place(&snippet);
+                    let all = st.settings.lock().unwrap().snippets.clone();
+                    expand_in_place(&snippet, &all);
                 }
             }
         })
@@ -257,7 +322,7 @@ fn start_keyhook(app: &AppHandle) {
 
 /// Erase the typed keyword, paste the snippet, put the caret at {cursor},
 /// then restore whatever was on the clipboard before.
-fn expand_in_place(snippet: &settings::Snippet) {
+fn expand_in_place(snippet: &settings::Snippet, snippets: &[settings::Snippet]) {
     if !keyhook::accessibility_trusted(false) {
         return;
     }
@@ -266,7 +331,7 @@ fn expand_in_place(snippet: &settings::Snippet) {
         clipboard::Saved::Text(t) => t.clone(),
         _ => String::new(),
     };
-    let r = expander::render(&snippet.text, &clip_text, chrono::Local::now());
+    let r = expander::render(&snippet.text, &clip_text, chrono::Local::now(), snippets);
     clipboard::suppress_for(2000);
     INJECTING.store(true, Ordering::SeqCst);
     std::thread::sleep(Duration::from_millis(30));
@@ -291,7 +356,134 @@ fn expand_in_place(snippet: &settings::Snippet) {
     clipboard::suppress_for(900);
 }
 
+// ------------------------------------------------------- big preview ----
+// Shift in the launcher. macOS: the system Quick Look panel. Windows: a large
+// window that never takes focus, so the launcher keeps the keyboard.
+
+fn preview_visible(app: &AppHandle) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app;
+        quicklook::is_visible()
+    }
+    #[cfg(not(target_os = "macos"))]
+    app.get_webview_window(PREVIEW).and_then(|w| w.is_visible().ok()).unwrap_or(false)
+}
+
+fn preview_close_inner(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app;
+        quicklook::close();
+    }
+    #[cfg(not(target_os = "macos"))]
+    if let Some(w) = app.get_webview_window(PREVIEW) {
+        let _ = w.emit_to(PREVIEW, "preview-hide", ()); // stop any video/audio
+        let _ = w.hide();
+    }
+}
+
+fn preview_show(app: &AppHandle, target: PreviewTarget) -> bool {
+    *state(app).preview_target.lock().unwrap() = Some(target.clone());
+    let Some(l) = launcher(app) else { return false };
+    #[cfg(target_os = "macos")]
+    {
+        let ns = l.ns_window().unwrap_or(std::ptr::null_mut());
+        quicklook::show(ns, &target.path)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let w = match app.get_webview_window(PREVIEW) {
+            Some(w) => w,
+            None => {
+                // Size to most of the launcher's monitor.
+                let (mut w_px, mut h_px, mut x, mut y, mut scale) = (1100.0, 760.0, 100.0, 100.0, 1.0);
+                if let Ok(Some(m)) = l.current_monitor() {
+                    scale = m.scale_factor();
+                    let (sz, pos) = (m.size(), m.position());
+                    w_px = sz.width as f64 * 0.72;
+                    h_px = sz.height as f64 * 0.78;
+                    x = pos.x as f64 + (sz.width as f64 - w_px) / 2.0;
+                    y = pos.y as f64 + (sz.height as f64 - h_px) / 2.0;
+                }
+                let built = WebviewWindowBuilder::new(app, PREVIEW, WebviewUrl::App("preview.html".into()))
+                    .title("Preview")
+                    .decorations(false)
+                    .always_on_top(true)
+                    .skip_taskbar(true)
+                    .focused(false)
+                    .focusable(false)
+                    .visible(false)
+                    .inner_size(w_px / scale, h_px / scale)
+                    .position(x / scale, y / scale)
+                    .build();
+                match built {
+                    Ok(w) => w,
+                    Err(_) => return false,
+                }
+            }
+        };
+        let _ = w.emit_to(PREVIEW, "preview-show", target);
+        let _ = w.show();
+        let _ = l.set_focus();
+        true
+    }
+}
+
+#[tauri::command]
+fn preview_toggle(app: AppHandle, target: PreviewTarget) -> bool {
+    if preview_visible(&app) {
+        preview_close_inner(&app);
+        false
+    } else {
+        preview_show(&app, target)
+    }
+}
+
+/// Follow the launcher's selection while the preview is open.
+#[tauri::command]
+fn preview_update(app: AppHandle, target: PreviewTarget) -> bool {
+    if !preview_visible(&app) {
+        return false;
+    }
+    *state(&app).preview_target.lock().unwrap() = Some(target.clone());
+    #[cfg(target_os = "macos")]
+    return quicklook::update(&target.path);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app.emit_to(PREVIEW, "preview-show", target);
+        true
+    }
+}
+
+#[tauri::command]
+fn preview_close(app: AppHandle) {
+    preview_close_inner(&app);
+}
+
+#[tauri::command]
+fn preview_current(st: State) -> Option<PreviewTarget> {
+    st.preview_target.lock().unwrap().clone()
+}
+
 // ------------------------------------------------------------ commands ----
+
+#[tauri::command]
+async fn check_for_updates(app: AppHandle) -> updater::UpdateStatus {
+    updater::check(&app).await
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    updater::install(&app).await
+}
+
+#[tauri::command]
+fn update_status(app: AppHandle, st: State) -> updater::UpdateStatus {
+    let mut s = st.update_status.lock().unwrap().clone();
+    s.current = updater::current_version(&app);
+    s
+}
 
 #[tauri::command]
 fn get_settings(st: State) -> Settings {
@@ -448,12 +640,13 @@ fn clip_paste(app: AppHandle, st: State, id: u64, paste: bool) -> Result<&'stati
 
 #[tauri::command]
 fn snippet_paste(app: AppHandle, st: State, id: String) -> Result<&'static str, String> {
-    let snip = st.settings.lock().unwrap().snippets.iter().find(|s| s.id == id).cloned().ok_or("Snippet not found")?;
+    let all = st.settings.lock().unwrap().snippets.clone();
+    let snip = all.iter().find(|s| s.id == id).cloned().ok_or("Snippet not found")?;
     let clip_text = match clipboard::save_current() {
         clipboard::Saved::Text(t) => t,
         _ => String::new(),
     };
-    let r = expander::render(&snip.text, &clip_text, chrono::Local::now());
+    let r = expander::render(&snip.text, &clip_text, chrono::Local::now(), &all);
     clipboard::set_text(&r.text)?;
     Ok(paste_into_front_app(&app))
 }
@@ -563,6 +756,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_launcher(app, "main")))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -605,6 +799,9 @@ fn main() {
                 hotkey_ids: Mutex::new((None, None)),
                 hook_started: AtomicBool::new(false),
                 hotkey_errors: Mutex::new(vec![]),
+                preview_target: Mutex::new(None),
+                update_status: Mutex::new(updater::UpdateStatus::default()),
+                tray_update_item: Mutex::new(None),
             });
             app.manage(st.clone());
             let handle = app.handle().clone();
@@ -637,12 +834,16 @@ fn main() {
             );
 
             start_keyhook(&handle);
+            updater::start_background_checks(&handle);
 
             // Tray / menu bar icon.
+            let update_item = MenuItemBuilder::with_id("updates", "Check for Updates…").build(app)?;
+            *st.tray_update_item.lock().unwrap() = Some(update_item.clone());
             let menu = MenuBuilder::new(app)
                 .item(&MenuItemBuilder::with_id("show", "Open Launcher").build(app)?)
                 .item(&MenuItemBuilder::with_id("clips", "Clipboard History").build(app)?)
                 .item(&MenuItemBuilder::with_id("settings", "Settings…").build(app)?)
+                .item(&update_item)
                 .separator()
                 .item(&MenuItemBuilder::with_id("quit", "Quit Resto Launcher").build(app)?)
                 .build()?;
@@ -655,6 +856,7 @@ fn main() {
                     "show" => show_launcher(app, "main"),
                     "clips" => show_launcher(app, "clipboard"),
                     "settings" => open_settings_window(app),
+                    "updates" => tray_update_clicked(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -674,6 +876,7 @@ fn main() {
                     if let WindowEvent::Focused(false) = e {
                         let st = state(&h);
                         if st.launcher_visible.load(Ordering::SeqCst) && !st.dragging.load(Ordering::SeqCst) {
+                            preview_close_inner(&h);
                             if let Some(w) = launcher(&h) {
                                 let _ = w.hide();
                             }
@@ -715,6 +918,13 @@ fn main() {
             open_permission_settings,
             export_data,
             quit_app,
+            preview_toggle,
+            preview_update,
+            preview_close,
+            preview_current,
+            check_for_updates,
+            install_update,
+            update_status,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Resto Launcher")

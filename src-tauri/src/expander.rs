@@ -56,8 +56,40 @@ pub struct Rendered {
     pub cursor_back: usize,
 }
 
-pub fn render(template: &str, clipboard: &str, now: DateTime<Local>) -> Rendered {
-    let text = template
+/// Replace `{snippet:KEYWORD}` with that snippet's text (Alfred-compatible),
+/// so shared blocks like an email header are written once. Nested up to 5 deep;
+/// unknown keywords are left as typed.
+pub fn resolve_nested(text: &str, snippets: &[Snippet], depth: usize) -> String {
+    const OPEN: &str = "{snippet:";
+    if depth > 5 || !text.contains(OPEN) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(OPEN) {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + OPEN.len()..];
+        match after.find('}') {
+            Some(end) => {
+                let kw = &after[..end];
+                match snippets.iter().find(|s| s.keyword == kw) {
+                    Some(sn) => out.push_str(&resolve_nested(&sn.text, snippets, depth + 1)),
+                    None => out.push_str(&rest[start..start + OPEN.len() + end + 1]),
+                }
+                rest = &after[end + 1..];
+            }
+            None => {
+                out.push_str(&rest[start..]);
+                rest = "";
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+pub fn render(template: &str, clipboard: &str, now: DateTime<Local>, snippets: &[Snippet]) -> Rendered {
+    let text = resolve_nested(template, snippets, 0)
         .replace("{longdate}", &now.format("%B %-d, %Y").to_string())
         .replace("{datetime}", &now.format("%-m/%-d/%Y %-I:%M %p").to_string())
         .replace("{date}", &now.format("%-m/%-d/%Y").to_string())
@@ -138,10 +170,20 @@ mod tests {
     #[test]
     fn placeholders_and_cursor() {
         let now = Local.with_ymd_and_hms(2026, 12, 7, 15, 4, 0).unwrap();
-        let r = render("Hi {cursor}, on {date} ({longdate}) at {time}: {clipboard}", "ABC", now);
+        let r = render("Hi {cursor}, on {date} ({longdate}) at {time}: {clipboard}", "ABC", now, &[]);
         assert_eq!(r.text, "Hi , on 12/7/2026 (December 7, 2026) at 3:04 PM: ABC");
         assert_eq!(r.cursor_back, r.text.chars().count() - 3);
-        let plain = render("no cursor", "", now);
+        let plain = render("no cursor", "", now, &[]);
         assert_eq!(plain.cursor_back, 0);
+    }
+
+    #[test]
+    fn nested_snippets() {
+        let all = [snip("qtop", "Hi there!"), snip("qmid", "{snippet:qtop} Middle"), snip("qloop", "{snippet:qloop}")];
+        let now = Local.with_ymd_and_hms(2026, 12, 7, 15, 4, 0).unwrap();
+        let r = render("{snippet:qmid}\n{snippet:missing}\n{snippet:qtop", "", now, &all);
+        assert_eq!(r.text, "Hi there! Middle\n{snippet:missing}\n{snippet:qtop");
+        // Self-reference stops instead of looping forever.
+        assert!(render("{snippet:qloop}", "", now, &all).text.len() < 100);
     }
 }

@@ -8,6 +8,7 @@ const { listen } = window.__TAURI__.event;
 const isMac = navigator.userAgent.includes('Mac');
 const MOD = isMac ? '⌘' : 'Ctrl+';
 const modKey = (e) => (isMac ? e.metaKey : e.ctrlKey);
+const REVEAL_LABEL = isMac ? 'Show in Finder' : 'Show in Explorer';
 
 const $ = (id) => document.getElementById(id);
 const input = $('q');
@@ -32,6 +33,7 @@ let cal = null; // { base: {year, month}, offset }
 let seq = 0;
 let lastSize = '';
 let toast = '';
+let bigPreview = false; // Quick Look (macOS) / preview window (Windows) is open
 
 // ------------------------------------------------------------- icons ----
 
@@ -142,7 +144,6 @@ function fileItem(hit, revealByDefault) {
     kind: hit.kind,
     run: () => invoke(revealByDefault ? 'reveal_path' : 'open_path', { path: hit.path }),
     alt: () => invoke('reveal_path', { path: hit.path }),
-    preview: (el) => filePreview(el, hit),
   };
 }
 
@@ -174,7 +175,7 @@ function snippetItem(s) {
     snip: s,
     run: async () => { await invoke('snippet_paste', { id: s.id }); },
     preview: (el) => {
-      const html = esc(s.text).replace(/\{(longdate|datetime|date|time|clipboard|cursor)\}/g, '<span class="ph">{$1}</span>');
+      const html = esc(s.text).replace(/\{(longdate|datetime|date|time|clipboard|cursor|snippet:[^}]+)\}/g, '<span class="ph">{$1}</span>');
       el.innerHTML = `<div class="media"><pre>${html}</pre></div><div class="meta"><div class="name">${esc(s.name || 'Snippet')}</div><div>Keyword: ${esc(s.keyword || '(none)')}</div></div>`;
     },
   };
@@ -308,6 +309,7 @@ function render() {
     .map((it, i) => `<li class="row${i === sel ? ' sel' : ''}${it.path ? ' draggable' : ''}" data-i="${i}">
       ${it.icon}
       <div class="txt"><div class="title ${it.titleClass || ''}">${esc(it.title)}</div><div class="sub">${esc(it.sub)}</div></div>
+      ${it.path ? `<button class="reveal" data-reveal="${i}" title="${MOD}Enter">${REVEAL_LABEL}</button>` : ''}
       <kbd>${i < 9 ? MOD + (i + 1) : ''}</kbd></li>`)
     .join('');
   body.classList.toggle('empty', items.length === 0);
@@ -323,6 +325,7 @@ function render() {
   if (showPreview) { width = WIDE; height = Math.max(height, 72 + 460); }
   resize(width, height);
   list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+  syncBigPreview();
 }
 
 function select(i) {
@@ -334,6 +337,14 @@ function select(i) {
   if (!!showPreview === previewEl.hidden) render();
   else if (showPreview) schedulePreview();
   renderFooter();
+  syncBigPreview();
+}
+
+function syncBigPreview() {
+  if (!bigPreview) return;
+  const it = items[sel];
+  if (it?.path) invoke('preview_update', { target: previewTarget(it) }).then((open) => (bigPreview = open));
+  else { bigPreview = false; invoke('preview_close'); }
 }
 
 function resize(width, height) {
@@ -349,7 +360,7 @@ function renderFooter() {
   if (cal) hints = ['<b>← →</b> change month', '<b>click a day</b> to copy the date'];
   else if (mode === 'clipboard') hints = ['<b>↵</b> paste', `<b>${MOD}↵</b> copy only`, `<b>${MOD}S</b> save as snippet`, `<b>${MOD}⌫</b> delete`];
   else if (mode === 'snippets') hints = ['<b>↵</b> paste', `<b>${MOD}E</b> edit`, '<b>⌫</b> on empty to go back'];
-  else if (it?.path) hints = ['<b>↵</b> open', `<b>${MOD}↵</b> show in folder`, '<b>⇧</b> preview', '<b>drag</b> to another app'];
+  else if (it?.path) hints = ['<b>↵</b> open', `<b>${MOD}↵</b> ${REVEAL_LABEL.toLowerCase()}`, `<b>⇧</b> ${isMac ? 'Quick Look' : 'preview'}`, '<b>drag</b> to another app'];
   else if (it?.tab) hints = ['<b>↵</b> select', '<b>Tab</b> autocomplete'];
   else if (it) hints = ['<b>↵</b> select'];
   footer.hidden = !items.length && !cal;
@@ -395,48 +406,19 @@ function schedulePreview() {
   }, 60);
 }
 
-const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif'].concat(isMac ? ['heic', 'tif', 'tiff'] : []);
-const VIDEO_EXT = ['mp4', 'webm', 'mov', 'm4v'];
-const AUDIO_EXT = ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac'];
-const TEXT_EXT = ['txt', 'md', 'csv', 'tsv', 'json', 'xml', 'html', 'htm', 'css', 'js', 'ts', 'log', 'yml', 'yaml', 'ini', 'cfg', 'conf', 'py', 'rs', 'go', 'sh', 'bat', 'ps1', 'sql', 'rtf', 'svg'];
-
-async function filePreview(el, hit) {
-  el.innerHTML = '<div class="media"></div>';
-  let info;
-  try {
-    info = await invoke('file_info', { path: hit.path });
-  } catch (e) {
-    el.innerHTML = `<div class="media"><pre>${esc(String(e))}</pre></div>`;
-    return;
-  }
-  if (previewFor?.path !== hit.path) return;
-  const src = convertFileSrc(hit.path);
-  const ext = info.ext;
-  let media = `<div class="big-icon">${fileIcon(hit)}</div>`;
-  if (info.is_dir && hit.kind !== 'app') {
-    media = `<ul class="children">${info.children.map((n) => `<li>${esc(n)}</li>`).join('') || '<li>Empty folder</li>'}${info.child_count > info.children.length ? `<li>…and ${info.child_count - info.children.length} more</li>` : ''}</ul>`;
-  } else if (IMAGE_EXT.includes(ext)) {
-    media = `<img src="${src}" alt="">`;
-  } else if (ext === 'pdf') {
-    media = `<iframe src="${src}#toolbar=0&view=FitH"></iframe>`;
-  } else if (VIDEO_EXT.includes(ext)) {
-    media = `<video src="${src}" controls autoplay muted></video>`;
-  } else if (AUDIO_EXT.includes(ext)) {
-    media = `<div class="big-icon">${fileIcon(hit)}</div><audio src="${src}" controls></audio>`;
-  } else if (TEXT_EXT.includes(ext) || (!ext && info.size < 256 * 1024)) {
-    try {
-      media = `<pre>${esc(await invoke('read_text', { path: hit.path }))}</pre>`;
-    } catch { /* binary: keep the icon */ }
-  }
-  if (previewFor?.path !== hit.path) return;
-  const modified = info.modified ? new Date(info.modified).toLocaleString() : '';
-  const sizeLine = info.is_dir && hit.kind !== 'app' ? `${info.child_count} items` : fmtSize(info.size);
-  el.innerHTML = `<div class="media">${media}</div>
-    <div class="meta"><div class="name">${esc(info.name)}</div><div>${esc(sizeLine)}${modified ? ` · Modified ${esc(modified)}` : ''}</div><div>${esc(prettyPath(info.path))}</div></div>`;
-}
+const previewTarget = (it) => ({ path: it.path, name: it.title, kind: it.kind || 'file' });
 
 function togglePreview() {
   const it = items[sel];
+  if (bigPreview) {
+    bigPreview = false;
+    invoke('preview_close');
+    return;
+  }
+  if (it?.path) {
+    invoke('preview_toggle', { target: previewTarget(it) }).then((open) => (bigPreview = open));
+    return;
+  }
   if (!it?.preview && !previewOpen) return;
   previewOpen = !previewOpen;
   previewFor = null;
@@ -482,7 +464,7 @@ document.addEventListener('keydown', (e) => {
       return;
     case 'Escape':
       e.preventDefault();
-      if (previewOpen && !mode) return togglePreview();
+      if (bigPreview || (previewOpen && !mode)) return togglePreview();
       return hide();
     case 'Backspace':
       if (mode && input.value === '' && !modKey(e)) { e.preventDefault(); return exitMode(); }
@@ -536,6 +518,14 @@ document.addEventListener('mousedown', (e) => {
 
 let press = null;
 list.addEventListener('mousedown', (e) => {
+  const reveal = e.target.closest('.reveal');
+  if (reveal) {
+    e.preventDefault();
+    e.stopPropagation();
+    const it = items[Number(reveal.dataset.reveal)];
+    if (it) run(() => it.alt());
+    return;
+  }
   const row = e.target.closest('.row');
   if (!row || e.button !== 0) return;
   e.preventDefault();
@@ -565,6 +555,7 @@ async function loadSettings() {
 
 listen('launcher-show', async (e) => {
   previewOpen = false;
+  bigPreview = false;
   previewFor = null;
   cal = null;
   input.value = '';

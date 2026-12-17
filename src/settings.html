@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <title>Resto Launcher Settings</title>
+  <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="settings.css" />
 </head>
 <body>
@@ -37,6 +38,15 @@
       </div>
       <label class="check"><input type="checkbox" data-key="snippet_expansion" /> Expand snippets as I type in any app</label>
       <label class="check"><input type="checkbox" data-key="launch_at_login" /> Start Resto Launcher when I log in</label>
+
+      <h2>Updates</h2>
+      <div id="update-box" class="update-box">
+        <div><b>Version <span id="cur-version"></span></b><br><span id="update-msg" class="help">Resto Launcher checks for updates automatically.</span></div>
+        <div class="row-buttons">
+          <button id="update-check">Check for updates</button>
+          <button id="update-install" class="primary" hidden>Update &amp; restart</button>
+        </div>
+      </div>
     </section>
 
     <!-- Snippets -->
@@ -63,7 +73,7 @@
           <div class="field">
             <label>Keyword</label>
             <input id="snip-keyword" placeholder="e.g. ;thx" />
-            <p class="help">Start keywords with a symbol like <code>;</code> so they never fire by accident while typing normal words.</p>
+            <p class="help">Pick something you'd never type by accident, like <code>qship</code> or <code>;ship</code>. Use <code>{snippet:qship}</code> inside another snippet's text to include this one.</p>
             <p id="snip-warning" class="help warn-text" hidden></p>
           </div>
           <div class="field grow">

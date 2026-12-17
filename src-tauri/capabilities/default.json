@@ -4,7 +4,8 @@
   "description": "Launcher and settings windows",
   "windows": [
     "launcher",
-    "settings"
+    "settings",
+    "preview"
   ],
   "permissions": [
     "core:default",

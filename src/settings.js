@@ -160,7 +160,6 @@ function checkKeyword(s) {
   const dupe = kw && S.snippets.find((x) => x !== s && x.keyword.trim() === kw);
   let msg = '';
   if (dupe) msg = `“${dupe.name || 'Another snippet'}” already uses this keyword.`;
-  else if (kw && /^[a-z0-9]+$/i.test(kw)) msg = 'Plain words can fire while typing normally. Consider adding a symbol, e.g. ;' + kw;
   warn.hidden = !msg;
   warn.textContent = msg;
 }
@@ -398,6 +397,41 @@ async function init() {
   showHotkeyErrors(await invoke('hotkey_errors'));
   await handlePending();
 }
+
+// ----------------------------------------------------------- updates ----
+
+function showUpdateStatus(st) {
+  $('cur-version').textContent = st.current;
+  $('version').textContent = `Version ${st.current}`;
+  const box = $('update-box');
+  box.classList.toggle('has-update', !!st.available);
+  $('update-install').hidden = !st.available;
+  if (st.available) $('update-msg').textContent = `Version ${st.available} is available.${st.notes ? ' ' + st.notes : ''}`;
+  else if (st.error) $('update-msg').textContent = st.error;
+  else if (st.checked) $('update-msg').textContent = 'You’re on the latest version.';
+}
+
+$('update-check').onclick = async () => {
+  $('update-check').disabled = true;
+  $('update-msg').textContent = 'Checking…';
+  const st = await invoke('check_for_updates');
+  $('update-check').disabled = false;
+  showUpdateStatus({ ...st, checked: true });
+};
+
+$('update-install').onclick = async () => {
+  $('update-install').disabled = true;
+  $('update-msg').textContent = 'Downloading the update… Resto Launcher will restart by itself.';
+  try {
+    await invoke('install_update');
+  } catch (e) {
+    $('update-msg').textContent = `Update failed: ${e}`;
+    $('update-install').disabled = false;
+  }
+};
+
+listen('update-status', (e) => showUpdateStatus(e.payload));
+invoke('update_status').then(showUpdateStatus);
 
 listen('settings-pending', handlePending);
 window.addEventListener('focus', () => { if (!$('tab-general').hidden) refreshPermissions(); });

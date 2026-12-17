@@ -1,0 +1,4 @@
+/* Resto brand fonts (SIL Open Font License), bundled so the app works offline. */
+@font-face { font-family: 'Montserrat'; font-weight: 400 700; font-style: normal; font-display: block; src: url('montserrat.woff2') format('woff2'); }
+@font-face { font-family: 'Saira Condensed'; font-weight: 600; font-style: normal; font-display: block; src: url('saira-condensed-600.woff2') format('woff2'); }
+@font-face { font-family: 'Saira Condensed'; font-weight: 700; font-style: normal; font-display: block; src: url('saira-condensed-700.woff2') format('woff2'); }
