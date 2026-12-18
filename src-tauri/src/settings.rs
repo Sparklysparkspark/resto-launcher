@@ -75,12 +75,32 @@ pub fn builtin_snippets() -> Vec<Snippet> {
     serde_json::from_str(include_str!("../defaults/snippets.json")).expect("defaults/snippets.json is valid")
 }
 
+/// A built-in snippet's new version, keeping files the rep attached themselves
+/// (absolute paths); built-in attachments are relative to the app's resources.
+fn merged(builtin: &Snippet, current: &Snippet) -> Snippet {
+    let mut attachments = builtin.attachments.clone();
+    for a in &current.attachments {
+        if std::path::Path::new(a).is_absolute() && !attachments.contains(a) {
+            attachments.push(a.clone());
+        }
+    }
+    Snippet { attachments, ..builtin.clone() }
+}
+
 /// Stable fingerprint (FNV-1a) of a snippet's name, keyword and text.
 fn fingerprint(s: &Snippet) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in s.name.bytes().chain([0]).chain(s.keyword.bytes()).chain([0]).chain(s.text.bytes()) {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
+    }
+    // Only mixed in when present, so snippets without attachments keep the
+    // fingerprints older versions recorded.
+    for a in &s.attachments {
+        for b in [0u8].into_iter().chain(a.bytes()) {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        }
     }
     h
 }
@@ -161,20 +181,14 @@ impl Settings {
             match (given, existing) {
                 // Never given (new install, new built-in, or an old copy imported
                 // with the same id): add it, or replace the old copy.
-                (None, Some(s)) => {
-                    let attachments = std::mem::take(&mut s.attachments);
-                    *s = Snippet { attachments, ..b.clone() };
-                }
+                (None, Some(s)) => *s = merged(&b, s),
                 (None, None) => {
                     if !self.snippets.iter().any(|s| s.keyword == b.keyword) {
                         self.snippets.push(b.clone());
                     }
                 }
                 // Given before and untouched since: update the wording.
-                (Some(old), Some(s)) if fingerprint(s) == old => {
-                    let attachments = std::mem::take(&mut s.attachments);
-                    *s = Snippet { attachments, ..b.clone() };
-                }
+                (Some(old), Some(s)) if fingerprint(s) == old => *s = merged(&b, s),
                 // Edited by the rep, or deleted: leave it.
                 _ => {}
             }
@@ -274,7 +288,7 @@ mod tests {
         old.snippets = vec![Snippet { id: builtins[3].id.clone(), text: "old".into(), attachments: vec!["/x.pdf".into()], ..builtins[3].clone() }];
         old.sync_builtin_snippets();
         let got = old.snippets.iter().find(|x| x.id == builtins[3].id).unwrap();
-        assert_eq!((got.text.as_str(), got.attachments.len()), (builtins[3].text.as_str(), 1));
+        assert_eq!((got.text.as_str(), got.attachments.len()), (builtins[3].text.as_str(), 1 + builtins[3].attachments.len()));
     }
 
     #[test]

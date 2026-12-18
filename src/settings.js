@@ -167,11 +167,15 @@ function checkKeyword(s) {
 
 const baseName = (p) => p.split(/[\\/]/).pop();
 
+const foundPaths = new WeakMap(); // snippet -> resolved attachment paths
+
 async function renderAttachments(s) {
   const files = s.attachments || [];
-  const exist = files.length ? await invoke('paths_exist', { paths: files }) : [];
+  const found = files.length ? await invoke('resolve_attachments', { paths: files }) : [];
+  const exist = found.map(Boolean);
+  foundPaths.set(s, found);
   $('snip-files').innerHTML = files.map((p, i) => `<li class="${exist[i] ? '' : 'missing'}" title="${esc(p)}">
-      <span class="fname">${esc(baseName(p))}${exist[i] ? '' : ' (missing, attach it again)'}</span>
+      <span class="fname">${esc(baseName(p))}${p.startsWith('fabrics/') ? ' <span class="help">(built in)</span>' : ''}${exist[i] ? '' : ' (missing, attach it again)'}</span>
       <button data-show="${i}">Show</button><button data-del="${i}" class="danger">Remove</button></li>`).join('');
 }
 
@@ -258,7 +262,7 @@ function bindSnippets() {
     const s = currentSnippet();
     if (!s) return;
     const { show, del } = e.target.dataset;
-    if (show !== undefined) invoke('reveal_path', { path: s.attachments[show] });
+    if (show !== undefined && foundPaths.get(s)?.[show]) invoke('reveal_path', { path: foundPaths.get(s)[show] });
     if (del !== undefined) {
       s.attachments.splice(Number(del), 1);
       renderAttachments(s);

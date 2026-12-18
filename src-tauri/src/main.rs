@@ -183,6 +183,20 @@ fn toggle_launcher(app: &AppHandle, mode: &str) {
 }
 
 /// Hide the launcher, then press Cmd/Ctrl+V in whatever app is now in front.
+/// Where an attachment lives: absolute paths are files the rep attached;
+/// relative ones (e.g. "fabrics/…jpg") ship inside the app.
+fn resolve_attachment(app: &AppHandle, p: &str) -> PathBuf {
+    let path = Path::new(p);
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    app.path().resource_dir().map(|d| d.join(path)).unwrap_or_else(|_| path.to_path_buf())
+}
+
+fn resolve_all(app: &AppHandle, paths: &[String]) -> Vec<String> {
+    paths.iter().map(|p| resolve_attachment(app, p).to_string_lossy().into_owned()).collect()
+}
+
 /// Paste a snippet's attached files after its text. Call with INJECTING set.
 fn paste_attachments(paths: &[String]) {
     let files: Vec<String> = paths.iter().filter(|p| Path::new(p).exists()).cloned().collect();
@@ -273,6 +287,15 @@ fn reindex(app: &AppHandle) {
             let s = st.settings.lock().unwrap();
             (s.roots(), s.include_apps)
         };
+        // The bundled fabric sheets are searchable too ("snag", "mariposa"…),
+        // so reps can preview, drag or attach them.
+        let mut roots = roots;
+        if let Ok(dir) = app.path().resource_dir() {
+            let fabrics = dir.join("fabrics");
+            if fabrics.is_dir() && !roots.contains(&fabrics) {
+                roots.push(fabrics);
+            }
+        }
         let idx = files::build(&roots, apps);
         *st.index.write().unwrap() = idx;
     });
@@ -312,7 +335,8 @@ fn start_keyhook(app: &AppHandle) {
                 drop(ex);
                 if let Some(snippet) = hit {
                     let set = st.settings.lock().unwrap().clone();
-                    expand_in_place(&snippet, &set);
+                    let attachments = resolve_all(&worker_app, &snippet.attachments);
+                    expand_in_place(&snippet, &set, attachments);
                 }
             }
         })
@@ -349,7 +373,7 @@ fn start_keyhook(app: &AppHandle) {
 
 /// Erase the typed keyword, paste the snippet, put the caret at {cursor},
 /// then restore whatever was on the clipboard before.
-fn expand_in_place(snippet: &settings::Snippet, set: &Settings) {
+fn expand_in_place(snippet: &settings::Snippet, set: &Settings, attachments: Vec<String>) {
     if !keyhook::accessibility_trusted(false) {
         return;
     }
@@ -376,7 +400,7 @@ fn expand_in_place(snippet: &settings::Snippet, set: &Settings) {
             std::thread::sleep(Duration::from_millis(2));
         }
     }
-    paste_attachments(&snippet.attachments);
+    paste_attachments(&attachments);
     std::thread::sleep(Duration::from_millis(40));
     INJECTING.store(false, Ordering::SeqCst);
     // Give the target app time to read the clipboard before putting the old contents back.
@@ -733,7 +757,7 @@ fn snippet_paste(app: AppHandle, st: State, id: String) -> Result<&'static str, 
     let me = expander::Me { name: &set.your_name, email: &set.your_email };
     let r = expander::render(&snip.text, &clip_text, chrono::Local::now(), all, &me);
     clipboard::set_text(&r.text)?;
-    Ok(paste_into_front_app_with(&app, snip.attachments.clone()))
+    Ok(paste_into_front_app_with(&app, resolve_all(&app, &snip.attachments)))
 }
 
 fn attachments_dir(app: &AppHandle) -> PathBuf {
@@ -761,9 +785,13 @@ async fn snippet_attach(app: AppHandle, paths: Vec<String>) -> Result<Vec<String
     Ok(out)
 }
 
+/// Full path of each attachment, or null if the file is missing.
 #[tauri::command]
-fn paths_exist(paths: Vec<String>) -> Vec<bool> {
-    paths.iter().map(|p| Path::new(p).exists()).collect()
+fn resolve_attachments(app: AppHandle, paths: Vec<String>) -> Vec<Option<String>> {
+    paths.iter().map(|p| {
+        let r = resolve_attachment(&app, p);
+        r.exists().then(|| r.to_string_lossy().into_owned())
+    }).collect()
 }
 
 /// Delete stored attachment copies no snippet uses any more.
@@ -1057,7 +1085,7 @@ fn main() {
             install_update,
             update_status,
             snippet_attach,
-            paths_exist,
+            resolve_attachments,
             open_roster,
             roster_pending,
             roster_read,
