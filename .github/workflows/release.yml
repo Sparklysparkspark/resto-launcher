@@ -7,6 +7,9 @@
 # "Run workflow" from the Actions tab builds without releasing (artifacts only).
 #
 # Needs repository secret TAURI_SIGNING_PRIVATE_KEY (contents of the key file).
+# Mac signing + notarization needs APPLE_CERTIFICATE (base64 .p12),
+# APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD
+# (app-specific password) and APPLE_TEAM_ID. Tag builds stop if they're missing.
 # To publish releases to a different (public) repo, set repository variables
 # RELEASE_OWNER / RELEASE_REPO and a secret RELEASE_TOKEN that can write to it.
 name: Release
@@ -28,7 +31,8 @@ jobs:
           - os: windows-latest
             name: windows
             args: "--bundles nsis"
-          - os: macos-latest
+          # Intel Macs queue less than Apple Silicon ones; the build is universal either way.
+          - os: macos-15-intel
             name: macos
             args: "--target universal-apple-darwin --bundles app,dmg"
     runs-on: ${{ matrix.os }}
@@ -52,12 +56,30 @@ jobs:
       - name: Test
         run: npm test
 
+      # Never publish an unsigned Mac build: reps would lose their permissions.
+      - name: Check Mac signing secrets
+        if: matrix.name == 'macos' && startsWith(github.ref, 'refs/tags/')
+        env:
+          HAVE: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.APPLE_SIGNING_IDENTITY != '' && secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          if [ "$HAVE" != "true" ]; then
+            echo "::error::Mac signing secrets are missing (see the top of this file)."
+            exit 1
+          fi
+
       - name: Build (and publish on tags)
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          # Mac only: sign with the Developer ID and notarize with Apple.
+          APPLE_CERTIFICATE: ${{ matrix.name == 'macos' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ matrix.name == 'macos' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ matrix.name == 'macos' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ matrix.name == 'macos' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ matrix.name == 'macos' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.name == 'macos' && secrets.APPLE_TEAM_ID || '' }}
         with:
           args: ${{ matrix.args }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
