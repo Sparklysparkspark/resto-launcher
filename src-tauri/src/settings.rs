@@ -285,7 +285,7 @@ mod tests {
 
         // An old import with the same id (pre-sync install) is replaced, attachments kept.
         let mut old = Settings::default();
-        old.snippets = vec![Snippet { id: builtins[3].id.clone(), text: "old".into(), attachments: vec!["/x.pdf".into()], ..builtins[3].clone() }];
+        old.snippets = vec![Snippet { id: builtins[3].id.clone(), text: "old".into(), attachments: vec![std::env::temp_dir().join("x.pdf").to_string_lossy().into_owned()], ..builtins[3].clone() }];
         old.sync_builtin_snippets();
         let got = old.snippets.iter().find(|x| x.id == builtins[3].id).unwrap();
         assert_eq!((got.text.as_str(), got.attachments.len()), (builtins[3].text.as_str(), 1 + builtins[3].attachments.len()));
