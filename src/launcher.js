@@ -267,10 +267,11 @@ async function refresh() {
   if (ws) {
     if (ws.direct) {
       out.push({ icon: glyph('globe'), title: `Open ${ws.search.name}`, sub: ws.url, run: () => invoke('open_url', { url: ws.url }) });
-    } else if (ws.url) {
+    } else if (ws.query) {
       out.push({ icon: glyph('globe'), title: `Search ${ws.search.name} for “${ws.query}”`, sub: ws.url, run: () => invoke('open_url', { url: ws.url }) });
     } else {
-      out.push({ icon: glyph('globe'), title: ws.search.name, sub: `Type what to search for after “${ws.search.keyword} ”`, tab: `${ws.search.keyword} `, run: () => setQuery(`${ws.search.keyword} `) });
+      // Keyword alone: Enter opens the site with a blank search; keep typing to search.
+      out.push({ icon: glyph('globe'), title: `Open ${ws.search.name}`, sub: `Enter opens it, or type what to search for after “${ws.search.keyword} ”`, tab: `${ws.search.keyword} `, run: () => invoke('open_url', { url: ws.url }) });
     }
   } else if (!/\s/.test(q.trim())) {
     const lq = q.trim().toLowerCase();
@@ -278,7 +279,7 @@ async function refresh() {
       const direct = !s.url.includes('{query}');
       out.push(direct
         ? { icon: glyph('globe'), title: `Open ${s.name}`, sub: `Keyword “${s.keyword}”`, tab: s.keyword, run: () => invoke('open_url', { url: s.url }) }
-        : { icon: glyph('globe'), title: s.name, sub: `Keyword “${s.keyword}”: press Tab`, tab: `${s.keyword} `, run: () => setQuery(`${s.keyword} `) });
+        : { icon: glyph('globe'), title: s.name, sub: `Keyword “${s.keyword}”: Tab to search, Enter to open`, tab: `${s.keyword} `, run: () => invoke('open_url', { url: buildUrl(s.url, '') }) });
     }
     if (lq.length >= 2) for (const cmd of COMMANDS.filter((c) => c.kw.startsWith(lq))) out.push(commandItem(cmd));
   }
@@ -498,9 +499,12 @@ document.addEventListener('keydown', (e) => {
       if (it?.tab) setQuery(it.tab);
       return;
     case 'Escape':
+      // Closes Quick Look if it's open, otherwise the launcher. Rust decides
+      // (the keyboard listener catches Escape too, even if this page lacks focus).
       e.preventDefault();
-      if (bigPreview || (previewOpen && !mode)) return togglePreview();
-      return hide();
+      bigPreview = false;
+      invoke('launcher_escape');
+      return;
     case 'Backspace':
       if (mode && input.value === '' && !modKey(e)) { e.preventDefault(); return exitMode(); }
       break;
@@ -599,6 +603,7 @@ listen('launcher-show', async (e) => {
   else { mode = null; chip.hidden = true; refresh(); }
   input.focus();
 });
+listen('preview-closed', () => { bigPreview = false; });
 listen('clips-changed', () => { if (mode === 'clipboard') refresh(); });
 listen('settings-changed', loadSettings);
 window.addEventListener('focus', () => input.focus());

@@ -65,7 +65,7 @@ test('web search keyword matching', () => {
   const m = matchSearch('DHL 1234 5678', searches);
   assert.equal(m.search.keyword, 'dhl');
   assert.equal(m.url, 'https://x/?id=1234%205678');
-  assert.equal(matchSearch('dhl', searches).url, null); // keyword alone, no query yet
+  assert.deepEqual([matchSearch('dhl', searches).url, matchSearch('dhl', searches).query], ['https://x/?id=', '']); // keyword alone: blank search
   assert.equal(matchSearch('dhlx 1', searches), null);
   assert.equal(matchSearch('off thing', searches), null);
   const link = matchSearch('price', [{ keyword: 'price', url: 'https://x.test/price', enabled: true }]);

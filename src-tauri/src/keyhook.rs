@@ -16,6 +16,10 @@ pub enum KeyEvent {
     Backspace,
     /// Caret moved, focus changed, or a shortcut was pressed.
     Reset,
+    /// Escape (closes the launcher even if its page doesn't have focus).
+    Escape,
+    /// A mouse click at this screen point (macOS: points; Windows: pixels).
+    Click(f64, f64),
 }
 
 /// True while we are sending synthetic keys, so the hook ignores them.
@@ -95,7 +99,8 @@ mod imp {
                         let _ = tx.send(classify(event));
                     }
                     _ => {
-                        let _ = tx.send(KeyEvent::Reset);
+                        let at = event.location();
+                        let _ = tx.send(KeyEvent::Click(at.x, at.y));
                     }
                 }
                 CallbackResult::Keep
@@ -118,6 +123,9 @@ mod imp {
     }
 
     fn classify(event: &CGEvent) -> KeyEvent {
+        if event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) == KC_ESCAPE {
+            return KeyEvent::Escape;
+        }
         let flags = event.get_flags();
         if flags.intersects(CGEventFlags::CGEventFlagCommand | CGEventFlags::CGEventFlagControl) {
             return KeyEvent::Reset;
@@ -183,6 +191,7 @@ mod imp {
                 let mut ctrl = false;
                 let mut alt = false;
                 let mut meta = false;
+                let mut mouse = (0.0, 0.0);
                 let _ = rdev::listen(move |event| {
                     match event.event_type {
                         EventType::KeyPress(key) => {
@@ -195,7 +204,9 @@ mod imp {
                             if injecting() || is_modifier(key) {
                                 return;
                             }
-                            let ev = if ctrl && !alt || meta || alt && !ctrl {
+                            let ev = if key == RKey::Escape {
+                                KeyEvent::Escape
+                            } else if ctrl && !alt || meta || alt && !ctrl {
                                 // Shortcuts. (Ctrl+Alt is AltGr on many layouts, which types characters.)
                                 KeyEvent::Reset
                             } else if key == RKey::Backspace {
@@ -216,8 +227,9 @@ mod imp {
                             RKey::MetaLeft | RKey::MetaRight => meta = false,
                             _ => {}
                         },
+                        EventType::MouseMove { x, y } => mouse = (x, y),
                         EventType::ButtonPress(_) if !injecting() => {
-                            let _ = tx.send(KeyEvent::Reset);
+                            let _ = tx.send(KeyEvent::Click(mouse.0, mouse.1));
                         }
                         _ => {}
                     }

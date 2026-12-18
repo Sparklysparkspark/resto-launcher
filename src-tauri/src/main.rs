@@ -206,9 +206,75 @@ fn hide_if_focus_left(app: &AppHandle) {
     if quicklook::has_focus() {
         return;
     }
+    hide_without_refocus(app);
+}
+
+/// Hide because the rep went elsewhere (they're already focusing another app).
+fn hide_without_refocus(app: &AppHandle) {
     preview_close_inner(app);
-    let _ = w.hide();
-    st.launcher_visible.store(false, Ordering::SeqCst);
+    if let Some(w) = launcher(app) {
+        let _ = w.hide();
+    }
+    state(app).launcher_visible.store(false, Ordering::SeqCst);
+}
+
+/// Is this screen point inside the window? Click points are in points on
+/// macOS and in pixels on Windows, so compare in the same units.
+fn window_contains(w: &WebviewWindow, x: f64, y: f64) -> bool {
+    if !w.is_visible().unwrap_or(false) {
+        return false;
+    }
+    let (Ok(p), Ok(s)) = (w.outer_position(), w.outer_size()) else { return false };
+    let k = if cfg!(target_os = "macos") { w.scale_factor().unwrap_or(1.0) } else { 1.0 };
+    let (left, top, width, height) = (p.x as f64 / k, p.y as f64 / k, s.width as f64 / k, s.height as f64 / k);
+    x >= left && x < left + width && y >= top && y < top + height
+}
+
+fn hide_if_clicked_outside(app: &AppHandle, x: f64, y: f64) {
+    let st = state(app);
+    if !st.launcher_visible.load(Ordering::SeqCst) || st.dragging.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(w) = launcher(app) else { return };
+    if window_contains(&w, x, y) {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    if quicklook::contains_point(x, y) {
+        return;
+    }
+    #[cfg(not(target_os = "macos"))]
+    if app.get_webview_window(PREVIEW).is_some_and(|p| window_contains(&p, x, y)) {
+        return;
+    }
+    hide_without_refocus(app);
+}
+
+/// Escape: close Quick Look if it's open, otherwise the launcher. Both the
+/// page and the keyboard listener report it, so ignore the second report.
+fn launcher_escape_inner(app: &AppHandle) {
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    if !state(app).launcher_visible.load(Ordering::SeqCst) {
+        return;
+    }
+    if preview_visible(app) {
+        preview_close_inner(app);
+        let _ = app.emit_to(LAUNCHER, "preview-closed", ());
+    } else {
+        hide_launcher_inner(app);
+    }
+}
+
+#[tauri::command]
+fn launcher_escape(app: AppHandle) {
+    launcher_escape_inner(&app);
 }
 
 fn toggle_launcher(app: &AppHandle, mode: &str) {
@@ -355,6 +421,19 @@ fn start_keyhook(app: &AppHandle) {
         .spawn(move || {
             let st = state(&worker_app);
             for ev in rx {
+                // While the launcher is open: Escape closes it, a click outside it hides it.
+                if st.launcher_visible.load(Ordering::SeqCst) {
+                    let h = worker_app.clone();
+                    match ev {
+                        KeyEvent::Escape => {
+                            let _ = worker_app.run_on_main_thread(move || launcher_escape_inner(&h));
+                        }
+                        KeyEvent::Click(x, y) => {
+                            let _ = worker_app.run_on_main_thread(move || hide_if_clicked_outside(&h, x, y));
+                        }
+                        _ => {}
+                    }
+                }
                 let enabled = st.settings.lock().unwrap().snippet_expansion;
                 let mut ex = st.expander.lock().unwrap();
                 if !enabled || st.launcher_visible.load(Ordering::SeqCst) {
@@ -367,7 +446,7 @@ fn start_keyhook(app: &AppHandle) {
                         ex.backspace();
                         None
                     }
-                    KeyEvent::Reset => {
+                    KeyEvent::Reset | KeyEvent::Escape | KeyEvent::Click(..) => {
                         ex.reset();
                         None
                     }
@@ -1102,6 +1181,7 @@ fn main() {
             save_settings,
             hotkey_errors,
             hide_launcher,
+            launcher_escape,
             resize_launcher,
             open_url,
             open_path,

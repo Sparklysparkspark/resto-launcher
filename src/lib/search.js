@@ -2,7 +2,7 @@
 
 /**
  * Returns { search, query, url } when the text starts with an enabled
- * keyword. url is null while only the keyword has been typed.
+ * keyword. With only the keyword typed, url is the page with a blank search.
  */
 export function matchSearch(text, searches) {
   const m = /^(\S+)(?:\s+(.*))?$/.exec(text.trimStart());
@@ -13,7 +13,7 @@ export function matchSearch(text, searches) {
   const query = (m[2] || '').trim();
   // A URL without {query} is a plain link ("price" -> the price sheet): open it as is.
   if (!search.url.includes('{query}')) return { search, query, url: search.url, direct: true };
-  return { search, query, url: query ? buildUrl(search.url, query) : null };
+  return { search, query, url: buildUrl(search.url, query) };
 }
 
 export function buildUrl(template, query) {

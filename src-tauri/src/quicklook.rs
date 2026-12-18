@@ -180,3 +180,16 @@ pub fn close() {
     }
     CURRENT.with(|c| *c.borrow_mut() = None);
 }
+
+/// Is this screen point (top-left origin, in points) inside the Quick Look panel?
+pub fn contains_point(x: f64, y: f64) -> bool {
+    if !is_visible() {
+        return false;
+    }
+    let Some(p) = mtm().and_then(panel) else { return false };
+    let f = p.frame();
+    // Cocoa measures from the bottom of the main screen; clicks from the top.
+    let main_h = core_graphics::display::CGDisplay::main().bounds().size.height;
+    let top = main_h - (f.origin.y + f.size.height);
+    x >= f.origin.x && x < f.origin.x + f.size.width && y >= top && y < top + f.size.height
+}
