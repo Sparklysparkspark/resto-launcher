@@ -101,6 +101,25 @@ jobs:
           owner: ${{ vars.RELEASE_OWNER || github.repository_owner }}
           repo: ${{ vars.RELEASE_REPO || github.event.repository.name }}
 
+      # tauri notarizes the app; notarize the .dmg around it too, so opening the
+      # download never warns. On tags, replace the release's .dmg with this one.
+      - name: Notarize the .dmg
+        if: matrix.name == 'macos' && env.APPLE_API_KEY_PATH != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          ISSUER: ${{ vars.APPLE_API_ISSUER }}
+        run: |
+          dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY_PATH" --key-id "$KEY_ID" --issuer "$ISSUER" --wait
+          xcrun stapler staple "$dmg"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            # The release names it with dots for spaces.
+            cp "$dmg" "$RUNNER_TEMP/$(basename "$dmg" | tr ' ' '.')"
+            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/$(basename "$dmg" | tr ' ' '.')" --clobber \
+              --repo "${{ vars.RELEASE_OWNER || github.repository_owner }}/${{ vars.RELEASE_REPO || github.event.repository.name }}"
+          fi
+
       - name: Keep installers as run artifacts
         uses: actions/upload-artifact@v4
         with:
