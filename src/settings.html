@@ -27,6 +27,15 @@
       <h1>General</h1>
       <div id="perm-box" class="notice" hidden></div>
       <div id="hotkey-errors" class="notice warn" hidden></div>
+      <div id="me-box" class="me-box">
+        <h2>Your details</h2>
+        <p class="help">Snippets use these to sign emails and texts with your name, so every rep can use the same snippets.</p>
+        <div class="me-fields">
+          <div class="field"><label for="me-name">Your name</label><input id="me-name" autocomplete="name" placeholder="First and last name" /></div>
+          <div class="field"><label for="me-email">Your work email</label><input id="me-email" type="email" autocomplete="email" placeholder="you@restoathleticusa.com" /></div>
+        </div>
+        <p id="me-example" class="help"></p>
+      </div>
       <div class="field">
         <label>Open launcher</label>
         <input class="hotkey" data-key="hotkey" readonly />
@@ -66,6 +75,7 @@
           </div>
         </div>
         <div id="snip-editor" class="editor-pane">
+          <p id="snip-me-warning" class="notice warn" hidden>Some snippets sign with your name. <a href="#" id="snip-me-link">Add your name and email</a> in General.</p>
           <div class="field">
             <label>Name</label>
             <input id="snip-name" placeholder="e.g. Order thank-you" />
@@ -86,6 +96,9 @@
               <button data-ph="{date}" title="12/17/2026">date</button>
               <button data-ph="{longdate}" title="December 17, 2026">long date</button>
               <button data-ph="{time}" title="3:45 PM">time</button>
+              <button data-ph="{firstname}" title="Your first name, from Settings → General">first name</button>
+              <button data-ph="{fullname}" title="Your full name, from Settings → General">full name</button>
+              <button data-ph="{email}" title="Your email, from Settings → General">email</button>
             </div>
           </div>
           <div class="field">

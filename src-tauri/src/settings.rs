@@ -60,14 +60,33 @@ pub struct Settings {
     /// ones shipped in an update get added once and deleted ones stay deleted.
     #[serde(default)]
     pub seen_searches: Vec<String>,
+    /// The rep's name and email, filled into {firstname}, {fullname}, {email}.
+    pub your_name: String,
+    pub your_email: String,
+    /// Built-in snippet id -> fingerprint of the version this install was given.
+    /// Lets an update change a built-in snippet's wording for reps who haven't
+    /// edited it, without touching ones they have, or bringing back deleted ones.
+    #[serde(default)]
+    pub builtin_snippets: std::collections::BTreeMap<String, u64>,
+}
+
+/// The team's built-in snippets (src-tauri/defaults/snippets.json).
+pub fn builtin_snippets() -> Vec<Snippet> {
+    serde_json::from_str(include_str!("../defaults/snippets.json")).expect("defaults/snippets.json is valid")
+}
+
+/// Stable fingerprint (FNV-1a) of a snippet's name, keyword and text.
+fn fingerprint(s: &Snippet) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.name.bytes().chain([0]).chain(s.keyword.bytes()).chain([0]).chain(s.text.bytes()) {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
 }
 
 fn search(keyword: &str, name: &str, url: &str) -> WebSearch {
     WebSearch { id: keyword.into(), keyword: keyword.into(), name: name.into(), url: url.into(), enabled: true }
-}
-
-fn snippet(id: &str, name: &str, keyword: &str, text: &str) -> Snippet {
-    Snippet { id: id.into(), name: name.into(), keyword: keyword.into(), text: text.into(), attachments: vec![] }
 }
 
 impl Default for Settings {
@@ -76,10 +95,7 @@ impl Default for Settings {
             hotkey: "Alt+Space".into(),
             clipboard_hotkey: "CmdOrCtrl+Alt+C".into(),
             snippet_expansion: true,
-            snippets: vec![
-                snippet("date", "Today's date", ";date", "{longdate}"),
-                snippet("thanks", "Thanks for your order", ";thx", "Hi {cursor},\n\nThanks for your order! I'll send a proof over shortly.\n\nBest,"),
-            ],
+            snippets: vec![],
             searches: vec![
                 search("price", "Price Sheet", "https://employees.resto.co/tool/price-sheet"),
                 search("quote", "Quote Builder", "https://employees.resto.co/tool/quotebuilder"),
@@ -103,6 +119,9 @@ impl Default for Settings {
             include_apps: true,
             launch_at_login: true,
             seen_searches: vec![],
+            your_name: String::new(),
+            your_email: String::new(),
+            builtin_snippets: Default::default(),
         }
     }
 }
@@ -112,7 +131,8 @@ impl Settings {
         match std::fs::read_to_string(path) {
             Ok(text) => {
                 let mut s: Self = serde_json::from_str(&text).unwrap_or_default();
-                if s.add_new_default_searches() {
+                let searches = s.add_new_default_searches();
+                if s.sync_builtin_snippets() | searches {
                     let _ = s.save(path);
                 }
                 (s, false)
@@ -120,9 +140,48 @@ impl Settings {
             Err(_) => {
                 let mut s = Self::default();
                 s.add_new_default_searches();
+                s.sync_builtin_snippets();
                 (s, true)
             }
         }
+    }
+
+    /// Bring built-in snippets up to date. New ones are added; ones the rep
+    /// hasn't edited get the new wording; edited or deleted ones are left alone.
+    /// Returns true if anything changed.
+    pub fn sync_builtin_snippets(&mut self) -> bool {
+        let mut changed = false;
+        for b in builtin_snippets() {
+            let fp = fingerprint(&b);
+            let given = self.builtin_snippets.get(&b.id).copied();
+            if given == Some(fp) {
+                continue;
+            }
+            let existing = self.snippets.iter_mut().find(|s| s.id == b.id);
+            match (given, existing) {
+                // Never given (new install, new built-in, or an old copy imported
+                // with the same id): add it, or replace the old copy.
+                (None, Some(s)) => {
+                    let attachments = std::mem::take(&mut s.attachments);
+                    *s = Snippet { attachments, ..b.clone() };
+                }
+                (None, None) => {
+                    if !self.snippets.iter().any(|s| s.keyword == b.keyword) {
+                        self.snippets.push(b.clone());
+                    }
+                }
+                // Given before and untouched since: update the wording.
+                (Some(old), Some(s)) if fingerprint(s) == old => {
+                    let attachments = std::mem::take(&mut s.attachments);
+                    *s = Snippet { attachments, ..b.clone() };
+                }
+                // Edited by the rep, or deleted: leave it.
+                _ => {}
+            }
+            self.builtin_snippets.insert(b.id.clone(), fp);
+            changed = true;
+        }
+        changed
     }
 
     /// Add built-in searches this install hasn't been given yet. Returns true if anything changed.
@@ -181,6 +240,44 @@ mod tests {
     }
 
     #[test]
+    fn builtin_snippets_sync() {
+        let builtins = builtin_snippets();
+        assert!(builtins.len() > 40);
+        assert!(builtins.iter().all(|b| !b.text.contains("Judah")));
+        let mut s = Settings::default();
+        assert!(s.sync_builtin_snippets());
+        assert_eq!(s.snippets.len(), builtins.len());
+        assert!(!s.sync_builtin_snippets()); // nothing new the second time
+
+        // Simulate an update that rewords two built-ins: one the rep edited, one they didn't.
+        let (a, b) = (builtins[1].id.clone(), builtins[2].id.clone());
+        s.snippets.iter_mut().find(|x| x.id == a).unwrap().text = "my own words".into();
+        for id in [&a, &b] {
+            *s.builtin_snippets.get_mut(id).unwrap() ^= 1; // "given" an older version
+        }
+        // For b, the rep's copy equals the older version they were given (unedited).
+        let sb = s.snippets.iter_mut().find(|x| x.id == b).unwrap();
+        sb.text = "old shipped wording".into();
+        let fp_old = fingerprint(sb);
+        s.builtin_snippets.insert(b.clone(), fp_old);
+        s.sync_builtin_snippets();
+        assert_eq!(s.snippets.iter().find(|x| x.id == a).unwrap().text, "my own words"); // edited: kept
+        assert_eq!(s.snippets.iter().find(|x| x.id == b).unwrap().text, builtins[2].text); // unedited: updated
+
+        // Deleted stays deleted.
+        s.snippets.retain(|x| x.id != b);
+        s.sync_builtin_snippets();
+        assert!(!s.snippets.iter().any(|x| x.id == b));
+
+        // An old import with the same id (pre-sync install) is replaced, attachments kept.
+        let mut old = Settings::default();
+        old.snippets = vec![Snippet { id: builtins[3].id.clone(), text: "old".into(), attachments: vec!["/x.pdf".into()], ..builtins[3].clone() }];
+        old.sync_builtin_snippets();
+        let got = old.snippets.iter().find(|x| x.id == builtins[3].id).unwrap();
+        assert_eq!((got.text.as_str(), got.attachments.len()), (builtins[3].text.as_str(), 1));
+    }
+
+    #[test]
     fn new_default_searches_arrive_once() {
         // An older install: has dhl, deleted ups, never saw the Resto ones.
         let mut s = Settings { searches: vec![search("dhl", "DHL", "x"), search("mine", "Mine", "y")], ..Settings::default() };
@@ -194,3 +291,4 @@ mod tests {
         assert!(!s.searches.iter().any(|w| w.keyword == "price"));
     }
 }
+

@@ -311,8 +311,8 @@ fn start_keyhook(app: &AppHandle) {
                 };
                 drop(ex);
                 if let Some(snippet) = hit {
-                    let all = st.settings.lock().unwrap().snippets.clone();
-                    expand_in_place(&snippet, &all);
+                    let set = st.settings.lock().unwrap().clone();
+                    expand_in_place(&snippet, &set);
                 }
             }
         })
@@ -349,7 +349,7 @@ fn start_keyhook(app: &AppHandle) {
 
 /// Erase the typed keyword, paste the snippet, put the caret at {cursor},
 /// then restore whatever was on the clipboard before.
-fn expand_in_place(snippet: &settings::Snippet, snippets: &[settings::Snippet]) {
+fn expand_in_place(snippet: &settings::Snippet, set: &Settings) {
     if !keyhook::accessibility_trusted(false) {
         return;
     }
@@ -358,7 +358,8 @@ fn expand_in_place(snippet: &settings::Snippet, snippets: &[settings::Snippet]) 
         clipboard::Saved::Text(t) => t.clone(),
         _ => String::new(),
     };
-    let r = expander::render(&snippet.text, &clip_text, chrono::Local::now(), snippets);
+    let me = expander::Me { name: &set.your_name, email: &set.your_email };
+    let r = expander::render(&snippet.text, &clip_text, chrono::Local::now(), &set.snippets, &me);
     clipboard::suppress_for(if snippet.attachments.is_empty() { 2000 } else { 3500 });
     INJECTING.store(true, Ordering::SeqCst);
     std::thread::sleep(Duration::from_millis(30));
@@ -722,13 +723,15 @@ fn clip_paste(app: AppHandle, st: State, id: u64, paste: bool) -> Result<&'stati
 
 #[tauri::command]
 fn snippet_paste(app: AppHandle, st: State, id: String) -> Result<&'static str, String> {
-    let all = st.settings.lock().unwrap().snippets.clone();
+    let set = st.settings.lock().unwrap().clone();
+    let all = &set.snippets;
     let snip = all.iter().find(|s| s.id == id).cloned().ok_or("Snippet not found")?;
     let clip_text = match clipboard::save_current() {
         clipboard::Saved::Text(t) => t,
         _ => String::new(),
     };
-    let r = expander::render(&snip.text, &clip_text, chrono::Local::now(), &all);
+    let me = expander::Me { name: &set.your_name, email: &set.your_email };
+    let r = expander::render(&snip.text, &clip_text, chrono::Local::now(), all, &me);
     clipboard::set_text(&r.text)?;
     Ok(paste_into_front_app_with(&app, snip.attachments.clone()))
 }

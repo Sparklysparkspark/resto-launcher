@@ -189,6 +189,25 @@ async function attachFiles(paths) {
   }
 }
 
+// ------------------------------------------------------ your details ----
+
+function renderMe() {
+  const name = (S.your_name || '').trim();
+  const first = name.split(/\s+/)[0] || '';
+  $('me-box').classList.toggle('needs', !name || !(S.your_email || '').trim());
+  $('me-example').innerHTML = name ? `Snippets will say “This is <b>${esc(first)}</b> from RESTO Athletic” and “- <b>${esc(first)}</b>”.` : '';
+  $('snip-me-warning').hidden = !!name;
+}
+
+function bindMe() {
+  $('me-name').value = S.your_name || '';
+  $('me-email').value = S.your_email || '';
+  $('me-name').oninput = () => { S.your_name = $('me-name').value; renderMe(); changed(); };
+  $('me-email').oninput = () => { S.your_email = $('me-email').value; renderMe(); changed(); };
+  $('snip-me-link').onclick = (e) => { e.preventDefault(); showTab('general'); $('me-name').focus(); };
+  renderMe();
+}
+
 function currentSnippet() {
   return S.snippets.find((x) => x.id === selectedSnippet);
 }
@@ -433,12 +452,14 @@ async function handlePending() {
 
 async function init() {
   S = await invoke('get_settings');
+  bindMe();
   bindSnippets();
   bindSearches();
   bindClipboard();
   bindFiles();
   renderAll();
   showTab('general');
+  if (!(S.your_name || '').trim()) $('me-name').focus();
   showHotkeyErrors(await invoke('hotkey_errors'));
   await handlePending();
 }

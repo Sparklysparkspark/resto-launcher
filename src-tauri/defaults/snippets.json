@@ -1,0 +1,290 @@
+[
+ {
+  "id": "date",
+  "name": "Today's date",
+  "keyword": ";date",
+  "text": "{longdate}"
+ },
+ {
+  "id": "18A6E312-6992-481D-B209-F7A1ED71EAD4",
+  "name": "2 Button Standard v Pro",
+  "keyword": "q2pro",
+  "text": "The standard 2-button jersey has buttons that drop straight down from the neckline, while the pro (placketed) version integrates the buttons into the neckline itself, creating a more polished/professional look."
+ },
+ {
+  "id": "2F89C1D2-2062-412B-9278-1D5C20FDC02A",
+  "name": "Baseball Uniform",
+  "keyword": "qbaseuni",
+  "text": "Are you looking for a baseball kit (jerseys, hats, pants etc) or just jerseys? And what kind of jerseys (Full-Button, 2-Button, Pullover)?"
+ },
+ {
+  "id": "3E33D6BD-AD4A-4EF5-8032-CC7A25E6CB79",
+  "name": "Basketball Uniform",
+  "keyword": "qbaskuni",
+  "text": "Are you looking for a basketball kit (jerseys, shorts etc) or just jerseys? And do you want reversible jerseys and/or shorts?"
+ },
+ {
+  "id": "21B7E6B8-329D-4EDB-A1D3-EF6528C6A421",
+  "name": "Bundle Pricing",
+  "keyword": "qbund",
+  "text": "We have bundle pricing, so the more items you include, the better the discount: 5% off for 2, and 10% off for 3 or more items"
+ },
+ {
+  "id": "197D2DAD-90F0-4094-990D-D08C2F861ADC",
+  "name": "Check In Text",
+  "keyword": "qche",
+  "text": "Hey! \n\nI thought I would just check back in. Did you want me to make any changes to your"
+ },
+ {
+  "id": "DCDE81D9-41B4-4F5F-912A-4FA9C4563BBB",
+  "name": "Cheer Uniform",
+  "keyword": "qchuni",
+  "text": "Are you looking for a cheer dress or a long sleeve, a sleeveless, or crop top cheer top? And did you want a skirt, or a v-notch skirt? "
+ },
+ {
+  "id": "22EFEC8E-1F27-4B5A-905B-D7BC1AE22A09",
+  "name": "Colours",
+  "keyword": "qcol",
+  "text": "And what colours do you have in mind? Heres our standard colour sheet."
+ },
+ {
+  "id": "5A6A32B9-6E96-4622-B430-A502B098168E",
+  "name": "Design",
+  "keyword": "qdes",
+  "text": "Did you have a design in mind, or a jersey you would like to base the design off of? Otherwise I can also come up with some design ideas :)"
+ },
+ {
+  "id": "3DCD6642-27A3-41AA-9D9A-539F988E1E7F",
+  "name": "Finish Mockup",
+  "keyword": "qfin",
+  "text": "Sounds good! I'll get the art team working on a mockup, they should have it in your inbox by tomorrow morning \n\nLet me know if you need anything else! "
+ },
+ {
+  "id": "336C632D-EE97-43FF-8776-1C069E2348B8",
+  "name": "Flag Football",
+  "keyword": "qflaguni",
+  "text": "Are you looking for a flag football kit (jerseys, shorts, warmups etc) or just jerseys? And do you want compressions?"
+ },
+ {
+  "id": "6AC1BF02-E11C-46F8-90ED-AD5C99F5BFEB",
+  "name": "Font",
+  "keyword": "qfont",
+  "text": "What font do you want for the player names/numbers? (These are some example fonts, we can use any font you'd like)"
+ },
+ {
+  "id": "2E2E18AB-E856-415A-B7CE-E25BF39438ED",
+  "name": "Football Uniforms",
+  "keyword": "qfbuni",
+  "text": "Are you looking for a football kit (jerseys, pants, etc) or just jerseys? Or are you looking for flag football uniforms?"
+ },
+ {
+  "id": "7F134768-BBF2-4D17-873F-6B979AAAA674",
+  "name": "Generated Design",
+  "keyword": "qgen",
+  "text": "I made a few design ideas, do you like the direction any of these are going? "
+ },
+ {
+  "id": "B7853AF5-1572-43D1-A29D-BC8F25B1311C",
+  "name": "Hand",
+  "keyword": "qhand",
+  "text": "When do you need these in hand by? "
+ },
+ {
+  "id": "CD89026B-B155-487F-B14A-E8DAF233C2DD",
+  "name": "Hockey Goalie",
+  "keyword": "qgoal",
+  "text": "The goalie-cut jersey is only available in Adult 2XL.\n\nIf you need any other size, we use the regular jersey pattern. If the roster just says “Goalie”, we default to Adult 2XL Goalie Cut.\n\nIf the roster says “Goalie + size” (e.g., Goalie AS, Goalie AXL), we use the standard pattern two sizes larger:\n\nGoalie AXL → A3XL standard\nGoalie AS → AL standard\n\nFor example, Goalie 3XL on the roster will be made on an A5XL standard jersey (our hockey sizes go up to 5XL)."
+ },
+ {
+  "id": "201E842E-1C97-43E6-8282-AEBD81884CC8",
+  "name": "Hockey Uniforms",
+  "keyword": "qhocuni",
+  "text": "Are you looking for a hockey kit (jersey, hockey socks etc) or just jerseys? And what kind of jersey are you looking for (Lace-up, Reversible, Standard (Non-Yoked), Yoked)?"
+ },
+ {
+  "id": "68302DBD-D302-4FB1-BEDD-7D27DA4B08A2",
+  "name": "Lacrosse Uniform",
+  "keyword": "qlacuni",
+  "text": "Are you looking for a lacrosse kit (jerseys/racerbacks, shorts/skirts, warmups etc) or just jerseys? And did you want reversible jerseys?"
+ },
+ {
+  "id": "9747E8D1-0DAB-4C3B-AC49-D16C0B875456",
+  "name": "Mockup Submitted",
+  "keyword": "qmoc",
+  "text": "Thank you NAME! Your mockup has been submitted to my design team and you will get a revised mockup sent to your email in 1-2 business days! \n\nIf you have any questions in the meantime, my name is {firstname} and I look forward to helping you 😊"
+ },
+ {
+  "id": "46F06F53-FFAB-4C8A-A0FE-3930CA5C023B",
+  "name": "Mockup Summary Reversible",
+  "keyword": "qmrev",
+  "text": "- Reversible Jersey\n\n- Side One Main Colour: \n- Side One Secondary Colour: \n\n- Side Two Main Colour: \n- Side Two Secondary Colour: \n\n- Teamname: \"\"\n- Font: #\n- Player names/numbers on the back"
+ },
+ {
+  "id": "0B1AB866-8AB9-406B-9A67-AC224BD0A267",
+  "name": "Mockup Summary",
+  "keyword": "qmsum",
+  "text": "- Jersey\n- Main Colour: \n- Secondary Colour: \n- Teamname: \"\"\n- Font: #\n- Player names/numbers on the back"
+ },
+ {
+  "id": "64C22E11-06E7-4038-9F98-7D5CB2CC02E8",
+  "name": "Name",
+  "keyword": "qjud",
+  "text": "Hey again! This is {firstname} from RESTO Athletic. \n\nI'd be happy to get a mockup started for you or get you pricing! What sport are you looking for jerseys/uniforms for?"
+ },
+ {
+  "id": "DFEA5664-35DF-44B6-A2A9-5D2066BD29A8",
+  "name": "Only Turnaround Info",
+  "keyword": "qtturn",
+  "text": "We have the following turnaround times\n\n\t•\tExpedited: 2 weeks (+15%)\n\t•\tStandard: 3 weeks \n\nFill ins of 7 or fewer units: 2 weeks, $25 fill in set up fee. \nFill ins of 8 or more units will follow the standard options listed above"
+ },
+ {
+  "id": "DBBA1C78-182F-465B-8E4B-134D4744F0F7",
+  "name": "Photo Review",
+  "keyword": "qprev",
+  "text": "If you ever get a chance, send us a team pic reppin' your RESTO jerseys!"
+ },
+ {
+  "id": "FFE74B52-30B6-41E5-A145-2A74F21A31D5",
+  "name": "Pro Vs Standard",
+  "keyword": "qpro",
+  "text": "For soccer jerseys there are two options, the pro and the standard. The main difference is that the pro uses a premium fabric (Comfort Stretch) and is more fitted. It also has pindot mesh side panels that allow for better breathability. "
+ },
+ {
+  "id": "32563CE0-957E-4272-BE04-60C29614B3C3",
+  "name": "Questions",
+  "keyword": "qque",
+  "text": "I just have a few questions and then I can get the art team to make your mockup. "
+ },
+ {
+  "id": "65F7F50E-D1FE-4725-8AE8-640626FD51F9",
+  "name": "RESTO Address",
+  "keyword": "qlocal",
+  "text": "1220 E. 31st Street Kansas City, MO 64109"
+ },
+ {
+  "id": "DAF1E8C0-C238-4BB5-B8EB-6E5524F110E4",
+  "name": "Reach Out Last Years Customer",
+  "keyword": "qyreach",
+  "text": "Hey NAME! This is {firstname} from RESTO Athletic, the custom sublimated sportswear company. I hope you're doing well!\n\nLast year we made those JERSEY uniforms for you. Are you interested in new jerseys this year? If so, just send me the details and I'll have our art team create a new mockup for you!\n- {firstname}"
+ },
+ {
+  "id": "0F9CCB3D-E788-4D50-AF02-B3C2446EB430",
+  "name": "Review Link",
+  "keyword": "qrelink",
+  "text": "Here is the review link! I really do appreciate you taking a few minutes to fill this out NAME! It's been a pleasure working with you and I look forward to working with you in the future as well! \n\nIf you scroll down to the RESTO Athletic you will see reviews and you can leave a review from there! If you mention my name that would be amazing! Thanks again, {firstname} 😊\n\nhttps://www.google.com/search?q=restoathletic&rlz=1C1UEAD_enUS975US975&oq=restoathletic&gs_lcrp=EgZjaHJvbWUqBggAEEUYOzIGCAAQRRg7Mg8IARAuGAoYrwEYxwEYgAQyCQgCEAAYChiABDIGCAMQRRg8MgYIBBBFGDwyBggFEEUYQTIGCAYQRRg8MgYIBxBFGEHSAQg2MTA1ajBqN6gCALACAA&sourceid=chrome&ie=UTF-8#lrd=0x87c0fafb6ac00001:0xd227816e97f0b261,3"
+ },
+ {
+  "id": "F4C77971-49EA-42BC-B08A-C258BB31B9F2",
+  "name": "Review Question",
+  "keyword": "qrev",
+  "text": "Also, would you mind taking a moment to rate my service and leave me a glowing 5-star review? It would mean a lot, and if you could mention my name, {fullname}, that would be fantastic! \n\nThanks in advance, it would truly mean a lot and could even help me earn a $50 bonus! I really appreciate it 😊\n\nhttps://shorturl.at/Skbmr"
+ },
+ {
+  "id": "092E0C07-221E-4AAD-8B9E-F805291722BB",
+  "name": "Scheduled Reach Out",
+  "keyword": "qreach",
+  "text": "Hey NAME! This is {firstname} from RESTO Athletic, the custom sublimated sportswear company. I hope you're doing well!\n\nLast year, we mocked up those JERSEY_TYPE for you. Are you interested in new jerseys this year? If so, just send me the details and I'll have our art team create a new mockup for you!\n- {firstname}"
+ },
+ {
+  "id": "5CEAA784-8746-4FD9-93B4-6A6CF702A388",
+  "name": "Scheuduled Uniform Reachout",
+  "keyword": "qureach",
+  "text": "Hi NAME, this is {firstname} from RESTO Athletic, the custom sublimated sports ware company. I hope you're doing well!\n\nLast year, we mocked up those JERSEY_TYPE_NAME uniforms for you. Are you interested in new uniforms this year? If so, just send me the details and I'll have our art team create a new mockup for you!\n- {firstname}"
+ },
+ {
+  "id": "C1C8AD18-44FF-4D22-903A-2E370C4BB4AE",
+  "name": "Shipping Rates",
+  "keyword": "qship",
+  "text": "Here’s a quick breakdown of our shipping rates:\n\n• Orders from $0–$999: $12 minimum or 9% (whichever is greater)\n• $1,000–$2,999: 8.5%\n• $3,000–$4,999: 8%\n• $5,000+: 7.5%\n\nFor Canadian orders, shipping is 12% with a $25 minimum."
+ },
+ {
+  "id": "87780A48-BF77-487C-AFFC-1E2761DF401B",
+  "name": "Shipping and Taxes",
+  "keyword": "qzip",
+  "text": "If you send me your shipping address I can figure out the shipping and taxes too "
+ },
+ {
+  "id": "27B21D3B-4BFA-4F44-921D-DCC70A5092A7",
+  "name": "Single vs Double Ply",
+  "keyword": "qply",
+  "text": "For reversible basketball uniforms, we offer single ply and double ply options. Single ply is lighter, and more breathable, but with large white areas, colors from the reverse side may be faintly visible. Double ply uses two layers of fabric, eliminating show-through but adding a bit of weight\n\nHere’s pricing for both:"
+ },
+ {
+  "id": "B6E80D85-A42C-4A97-AF38-D3AEA7E32ADD",
+  "name": "Sizing",
+  "keyword": "qsize",
+  "text": "Since sizing can vary by brand, I recommend choosing your size based on our sizing chart. A Small in one company may fit differently than a Small in another, so checking your body measurements (waist, chest, etc.) is the best way to find your right fit. Most of our styles are also cut for a more relaxed fit.\n\nWe also offer sizing/fabric samples (based on availability) for $15 each + $5 flat shipping, and they can be returned for store credit toward your next order."
+ },
+ {
+  "id": "DB96226E-9C48-4FA1-9BA4-52489C933DB5",
+  "name": "Soccer Uniforms",
+  "keyword": "qsocuni",
+  "text": "Are you looking for a soccer kit (jerseys, shorts etc) or just jerseys (Fitted, Loose Fit, Goalie Jersey)? And did you want reversible jerseys or shorts?"
+ },
+ {
+  "id": "23847E39-6938-4BED-88E1-164AA48F0C3F",
+  "name": "Softball Uniforms",
+  "keyword": "qsoftuni",
+  "text": "Are you looking for a softball kit (jerseys, hats, pants etc) or just jerseys? And what kind of jerseys (Full-Button, 2-Button, Pullover)?"
+ },
+ {
+  "id": "34F5F618-387C-45B4-9ED7-483FA360015F",
+  "name": "Sublimating Fine/Small Text",
+  "keyword": "qsharp",
+  "text": "It should be sharp, but one thing to keep in mind is that super small text/details will never be 100% sharp like they would be on paper due to the nature of sublimation. \n\nWhen something is sublimated, you're essentially printing a design on paper, putting that paper on fabric through a roller that is extremely hot. The ink on the paper turns into a gas (sublimates) and transfers directly to the fabric, fusing with it. You can't fully control where the gas goes, especially on the very edges of details. \n\nIt can look more pronounced with small text, which is wholly made up of fine edges"
+ },
+ {
+  "id": "A7AF5366-F364-4B4E-B3E3-4B2A4044E1D6",
+  "name": "Tax Exempt Info",
+  "keyword": "qtax",
+  "text": "Heres the info you’ll need from us for the tax exempt form:\n\nSeller: Resto Athletic\nAddress: 1220 E. 31st Street Kansas City, MO 64109"
+ },
+ {
+  "id": "A4022607-04BD-47B5-BFA7-F0BA7B2D14BC",
+  "name": "Teamname",
+  "keyword": "qteam",
+  "text": "Do you have a team name and/or logo you would like on the front?"
+ },
+ {
+  "id": "89DB85A4-E61B-45D2-A8BB-BA0FAF512C1E",
+  "name": "Track Uniforms",
+  "keyword": "qtrackuni",
+  "text": "What kind of track uniforms are you looking for? "
+ },
+ {
+  "id": "0DA18CCB-04C6-4755-8C41-F02711D2E19D",
+  "name": "Unit Pricing",
+  "keyword": "qprice",
+  "text": "Approximately how many jerseys are you looking for? (We have unit based pricing so it goes down depending on the quantity)"
+ },
+ {
+  "id": "F57256D3-1F30-4B35-A9C5-B5ABA5020AB5",
+  "name": "Volleyball Uniforms",
+  "keyword": "qvoluni",
+  "text": "Are you looking for a volleyball kit (jerseys, shorts, compression arm sleeves etc) or just jerseys? And what kind of jerseys do you want (Long Sleeve, Short Sleeve, Sleeveless)?"
+ },
+ {
+  "id": "B1736262-6D02-4A4C-8B7B-F67D7611FBA6",
+  "name": "Washing Instructions",
+  "keyword": "qwash",
+  "text": "We always recommend washing them inside out – especially on Sweatshirts! Otherwise standard washing machine on cool or warm temperature should work fine.  Line drying is preferable to tumble drying. One should be able to wash the garments many times without fading or pealing of the image. Some pilling – especially with tumble drying is normal - washing inside out helps a lot."
+ },
+ {
+  "id": "BC7A1F1C-FF38-45A0-BDB0-291764715099",
+  "name": "What sport?",
+  "keyword": "qtx",
+  "text": "What sport are you looking for jerseys/uniforms for? "
+ },
+ {
+  "id": "C34B385B-9052-420F-80B0-D545A168870D",
+  "name": "Yoked Hockey Jerseys",
+  "keyword": "qyoke",
+  "text": "Yoked is an extra panel that fits over the shoulders. If you're wearing a tshirt, the seam is probably on the top of your shoulders, that tshirt would be non-yoked. The extra panel helps it fit over hockey pads more nicely"
+ },
+ {
+  "id": "0D587CBA-2CD6-4E0D-9C1E-E2DC4C57DE78",
+  "name": "My email",
+  "keyword": "@@",
+  "text": "{email}"
+ }
+]

@@ -23,6 +23,12 @@ Snippet text can include `{cursor}` (where the cursor lands), `{clipboard}`, `{d
 
 Everything is configured in **Settings** (tray/menu-bar icon → Settings, or type `settings`). Changes save automatically.
 
+## Team snippets
+
+Every install comes with the team's snippets from `src-tauri/defaults/snippets.json`. Reps enter their name and email once in Settings → General, and snippets fill them in with `{firstname}`, `{fullname}` and `{email}` (also `{date}`, `{longdate}`, `{time}`, `{clipboard}`, `{cursor}`, `{snippet:KEYWORD}`).
+
+To change the team snippets, edit that file and release an update. On their next launch, reps get new snippets added and reworded ones updated, unless they've edited that snippet themselves (their version is kept) or deleted it (it stays deleted). Keep each snippet's `id` the same when rewording it.
+
 ## Sharing snippets and searches with the team
 
 Settings → Snippets (or Web Searches) → **Export** writes a JSON file to Downloads. Send it around; others use **Import…**. Imports match on keyword, so re-importing an updated pack updates existing snippets instead of duplicating them.

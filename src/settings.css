@@ -135,3 +135,10 @@ h2 { font: 700 20px/1.1 var(--heading); letter-spacing: 0.02em; text-transform: 
 .attach-list li.missing .fname { color: var(--danger, #f87171); }
 .attach-list li button { padding: 2px 8px; font-size: 12px; }
 #snip-list .clip { color: var(--muted, #9ba8b4); margin-left: 4px; }
+
+/* your details */
+.me-box { background: var(--panel, #171e26); border: 1px solid var(--line, #232d38); border-radius: 10px; padding: 14px 16px 6px; margin-bottom: 18px; }
+.me-box.needs { border-color: var(--accent, #6098ff); box-shadow: 0 0 0 1px var(--accent, #6098ff); }
+.me-box h2 { margin-top: 0; }
+.me-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#me-example:empty { display: none; }
