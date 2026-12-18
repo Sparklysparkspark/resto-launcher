@@ -236,7 +236,7 @@ function renderSearches() {
       const q = prompt('Search for:', 'test');
       if (!q) return;
       const enc = encodeURIComponent(q);
-      const url = s.url.includes('{query}') ? s.url.split('{query}').join(enc) : s.url + enc;
+      const url = s.url.includes('{query}') ? s.url.split('{query}').join(enc) : s.url;
       invoke('open_url', { url }).catch((e) => alert(e));
     };
     tr.querySelector('[data-act=del]').onclick = () => {

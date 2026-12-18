@@ -1,6 +1,7 @@
 import { evaluate, formatResult, plainResult } from './lib/calc.js';
 import { parseCal, monthGrid, addMonths, MONTH_NAMES } from './lib/calendar.js';
 import { matchSearch, buildUrl } from './lib/search.js';
+import { parseTurn, turnaround } from './lib/turn.js';
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -9,6 +10,7 @@ const isMac = navigator.userAgent.includes('Mac');
 const MOD = isMac ? '⌘' : 'Ctrl+';
 const modKey = (e) => (isMac ? e.metaKey : e.ctrlKey);
 const REVEAL_LABEL = isMac ? 'Show in Finder' : 'Show in Explorer';
+const ALT_LABEL = `${MOD}Enter`;
 
 const $ = (id) => document.getElementById(id);
 const input = $('q');
@@ -44,6 +46,7 @@ const SVG = {
   clip: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',
   snip: '<path d="M4 7h10M4 12h16M4 17h7"/><path d="m16 15 2 2 3-4"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.9-3M4 5v3h3M4 13a8 8 0 0 0 14.9 3M20 19v-3h-3"/>',
   power: '<path d="M12 3v8M6.3 7a8 8 0 1 0 11.4 0"/>',
@@ -126,6 +129,8 @@ const COMMANDS = [
   { kw: 'clip', title: 'Clipboard History', sub: 'Browse and paste things you copied', icon: 'clip', go: () => enterMode('clipboard') },
   { kw: 'snip', title: 'Snippets', sub: 'Search and paste your snippets', icon: 'snip', go: () => enterMode('snippets') },
   { kw: 'cal', title: 'Calendar', sub: 'This month. Try "cal next" or "cal march"', icon: 'cal', go: () => setQuery('cal') },
+  { kw: 'turn', title: 'Turnaround Times', sub: 'Copy our turnaround times with dates. Try "turn 3" (ordered in 3 weeks)', icon: 'cal', go: () => setQuery('turn') },
+  { kw: 'roster', title: 'Roster Formatter', sub: 'Turn any roster into a Studio import file. "roster <file>" opens one', icon: 'table', go: () => invoke('open_roster', { path: null }) },
   { kw: 'settings', title: 'Settings', sub: 'Snippets, web searches, hotkeys, folders', icon: 'gear', go: () => invoke('open_settings', { pending: null }) },
   { kw: 'reindex', title: 'Rebuild File Index', sub: 'Rescan your folders for new files', icon: 'refresh', go: async () => { await invoke('reindex_files'); hide(); } },
   { kw: 'quit', title: 'Quit Resto Launcher', sub: 'Stops snippets and clipboard history until reopened', icon: 'power', go: () => invoke('quit_app') },
@@ -214,6 +219,33 @@ async function refresh() {
   }
   cal = null;
 
+  const turn = parseTurn(q);
+  if (turn) {
+    const t = turnaround(new Date(), turn.days, turn.label);
+    const copy = (text) => async () => { await invoke('copy_text', { text }); };
+    items = [
+      { icon: glyph('cal'), title: 'Copy turnaround times', sub: `${t.compact}  (${t.placed})`, run: copy(t.block), alt: copy(t.block) },
+      ...t.tiers.map((x) => ({
+        icon: glyph('cal'),
+        title: `${x.name}: ${x.weeks}  →  ${x.date}`,
+        sub: `${x.longDate}  ·  ${x.note || 'no surcharge'}  ·  ${t.placed}  ·  ${ALT_LABEL} copies just ${x.date}`,
+        run: copy(x.line),
+        alt: copy(x.date),
+      })),
+    ];
+    return render();
+  }
+
+  // "roster <file>": pick a roster file to format.
+  const rq = /^roster\s+(.+)$/i.exec(q.trim());
+  if (rq) {
+    const hits = (await invoke('search_files', { query: rq[1], limit: 40 })).filter((h) => /\.(xlsx|xls|xlsm|ods|csv|tsv|txt|pdf)$/i.test(h.name));
+    if (my !== seq) return;
+    items = hits.slice(0, 20).map((h) => ({ ...fileItem(h, false), sub: `Format this roster  ·  ${prettyPath(h.path)}`, run: () => invoke('open_roster', { path: h.path }) }));
+    if (!items.length) items = [{ icon: glyph('table'), title: 'No roster files match', sub: 'Open the Roster Formatter to drop in a file or paste text', run: () => invoke('open_roster', { path: null }) }];
+    return render();
+  }
+
   if (!q.trim()) {
     items = [];
     return render();
@@ -233,7 +265,9 @@ async function refresh() {
 
   const ws = matchSearch(q, settings.searches);
   if (ws) {
-    if (ws.url) {
+    if (ws.direct) {
+      out.push({ icon: glyph('globe'), title: `Open ${ws.search.name}`, sub: ws.url, run: () => invoke('open_url', { url: ws.url }) });
+    } else if (ws.url) {
       out.push({ icon: glyph('globe'), title: `Search ${ws.search.name} for “${ws.query}”`, sub: ws.url, run: () => invoke('open_url', { url: ws.url }) });
     } else {
       out.push({ icon: glyph('globe'), title: ws.search.name, sub: `Type what to search for after “${ws.search.keyword} ”`, tab: `${ws.search.keyword} `, run: () => setQuery(`${ws.search.keyword} `) });
@@ -241,7 +275,10 @@ async function refresh() {
   } else if (!/\s/.test(q.trim())) {
     const lq = q.trim().toLowerCase();
     for (const s of settings.searches.filter((s) => s.enabled && s.keyword.toLowerCase().startsWith(lq) && s.keyword.toLowerCase() !== lq).slice(0, 3)) {
-      out.push({ icon: glyph('globe'), title: s.name, sub: `Keyword “${s.keyword}”: press Tab`, tab: `${s.keyword} `, run: () => setQuery(`${s.keyword} `) });
+      const direct = !s.url.includes('{query}');
+      out.push(direct
+        ? { icon: glyph('globe'), title: `Open ${s.name}`, sub: `Keyword “${s.keyword}”`, tab: s.keyword, run: () => invoke('open_url', { url: s.url }) }
+        : { icon: glyph('globe'), title: s.name, sub: `Keyword “${s.keyword}”: press Tab`, tab: `${s.keyword} `, run: () => setQuery(`${s.keyword} `) });
     }
     if (lq.length >= 2) for (const cmd of COMMANDS.filter((c) => c.kw.startsWith(lq))) out.push(commandItem(cmd));
   }
@@ -264,7 +301,7 @@ async function refresh() {
   items = out;
   render();
 
-  if (!(ws && ws.url) && fq.trim().length >= (explicit ? 1 : 2)) {
+  if (!(ws && (ws.url || ws.direct)) && fq.trim().length >= (explicit ? 1 : 2)) {
     const hits = await invoke('search_files', { query: fq, limit: 24 });
     if (my !== seq) return;
     items = [...out, ...hits.map((h) => fileItem(h, reveal)), ...tail];

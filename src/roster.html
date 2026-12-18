@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Roster Formatter</title>
+  <link rel="stylesheet" href="fonts/fonts.css" />
+  <link rel="stylesheet" href="roster.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Roster Formatter</h1>
+      <p class="lead">Turn any roster (Excel, CSV, PDF or pasted text) into a Studio import file.</p>
+    </div>
+    <div id="loaded" class="loaded" hidden>
+      <span id="loaded-name"></span>
+      <select id="sheet" hidden></select>
+      <button id="start-over" class="small">Start over</button>
+    </div>
+  </header>
+
+  <!-- Step 1: get the roster in -->
+  <section id="source" class="source">
+    <div id="drop" class="drop">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg>
+      <b>Drop a roster file here</b>
+      <span class="help">Excel (.xlsx, .xls), CSV or PDF</span>
+      <div class="row-buttons center">
+        <button id="choose" class="primary">Choose file…</button>
+        <button id="paste-toggle">Paste text instead</button>
+      </div>
+    </div>
+    <div id="paste-box" class="paste-box" hidden>
+      <textarea id="paste" placeholder="Paste the roster here: copied from an email, a spreadsheet or a PDF. One player per line, e.g.&#10;14 Phillips XL&#10;Oliver Bartoo YM"></textarea>
+      <div class="row-buttons">
+        <button id="paste-use" class="primary">Format this text</button>
+        <button id="paste-cancel">Cancel</button>
+      </div>
+    </div>
+    <p id="source-error" class="error" hidden></p>
+  </section>
+
+  <!-- Step 2: check the columns, enter product info -->
+  <div id="work" class="work" hidden>
+    <aside class="setup">
+      <h2>Columns</h2>
+      <p class="help">Detected automatically. Change any that look wrong.</p>
+      <div class="field"><label>Name</label><select id="map-name"></select></div>
+      <div class="field"><label>Number</label><select id="map-number"></select></div>
+      <div class="field"><label>Youth / Adult</label><select id="map-age"></select></div>
+      <div class="field"><label>Mens / Womens / Unisex</label><select id="map-fit"></select></div>
+
+      <h2>Products</h2>
+      <div id="products"></div>
+      <button id="add-product" class="small">+ Add size column</button>
+
+      <div class="field"><label>Mockup version</label><input id="mockup" placeholder="e.g. 1.2 or DV2.0" /></div>
+
+      <h2>When the roster doesn't say</h2>
+      <div class="field"><label>Age group</label><select id="default-age"><option>Adult</option><option>Youth</option></select></div>
+      <div class="field"><label>Fit</label><select id="default-fit"><option>Unisex</option><option>Mens</option><option>Womens</option></select></div>
+      <label class="check"><input type="checkbox" id="uppercase" /> Names in CAPITALS</label>
+      <datalist id="sku-history"></datalist>
+    </aside>
+
+    <main class="preview">
+      <div class="summary">
+        <span id="summary"></span>
+        <label class="check small-check"><input type="checkbox" id="only-issues" /> Only show rows that need a look</label>
+      </div>
+      <div class="table-wrap"><table id="table"></table></div>
+    </main>
+  </div>
+
+  <footer id="save-bar" class="save-bar" hidden>
+    <span id="saved" class="saved"></span>
+    <button id="save-xlsx" class="primary">Save Import .xlsx</button>
+    <button id="save-csv" class="primary">Save import-ready .csv</button>
+  </footer>
+
+  <script type="module" src="roster.js"></script>
+</body>
+</html>

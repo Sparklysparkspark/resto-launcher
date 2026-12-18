@@ -7,6 +7,7 @@ mod files;
 mod keyhook;
 #[cfg(target_os = "macos")]
 mod quicklook;
+mod roster;
 mod settings;
 mod updater;
 
@@ -28,6 +29,7 @@ use tauri_plugin_opener::OpenerExt;
 
 const LAUNCHER: &str = "launcher";
 const SETTINGS: &str = "settings";
+const ROSTER: &str = "roster";
 #[cfg(not(target_os = "macos"))]
 const PREVIEW: &str = "preview";
 const LAUNCHER_WIDTH: f64 = 700.0;
@@ -50,6 +52,8 @@ struct AppState {
     preview_target: Mutex<Option<PreviewTarget>>,
     update_status: Mutex<updater::UpdateStatus>,
     tray_update_item: Mutex<Option<MenuItem<tauri::Wry>>>,
+    /// File to load when the roster formatter opens.
+    roster_pending: Mutex<Option<String>>,
 }
 
 /// Record the latest update check and reflect it in the tray menu and Settings.
@@ -466,6 +470,57 @@ fn preview_current(st: State) -> Option<PreviewTarget> {
     st.preview_target.lock().unwrap().clone()
 }
 
+// ---------------------------------------------------- roster formatter ----
+
+fn open_roster_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(ROSTER) {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        let _ = w.emit_to(ROSTER, "roster-pending", ());
+        return;
+    }
+    if let Ok(w) = WebviewWindowBuilder::new(app, ROSTER, WebviewUrl::App("roster.html".into()))
+        .title("Roster Formatter")
+        .inner_size(1180.0, 780.0)
+        .min_inner_size(900.0, 560.0)
+        .center()
+        .build()
+    {
+        let _ = w.set_focus();
+    }
+}
+
+/// Open the roster formatter, optionally with a file already loaded.
+#[tauri::command]
+fn open_roster(app: AppHandle, st: State, path: Option<String>) {
+    *st.roster_pending.lock().unwrap() = path;
+    hide_launcher_inner(&app);
+    open_roster_window(&app);
+}
+
+#[tauri::command]
+fn roster_pending(st: State) -> Option<String> {
+    st.roster_pending.lock().unwrap().take()
+}
+
+#[tauri::command]
+async fn roster_read(path: String) -> Result<roster::RosterSource, String> {
+    roster::read(&path)
+}
+
+/// Save the formatted roster to Downloads and return where it went.
+#[tauri::command]
+async fn roster_save(app: AppHandle, format: String, name: String, rows: Vec<Vec<String>>) -> Result<String, String> {
+    let dir = app.path().download_dir().unwrap_or_else(|_| settings::home_dir());
+    roster::save(&dir, &format, &name, &rows).map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn reveal_file(app: AppHandle, path: String) -> Result<(), String> {
+    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+}
+
 // ------------------------------------------------------------ commands ----
 
 #[tauri::command]
@@ -802,6 +857,7 @@ fn main() {
                 preview_target: Mutex::new(None),
                 update_status: Mutex::new(updater::UpdateStatus::default()),
                 tray_update_item: Mutex::new(None),
+                roster_pending: Mutex::new(None),
             });
             app.manage(st.clone());
             let handle = app.handle().clone();
@@ -925,6 +981,11 @@ fn main() {
             check_for_updates,
             install_update,
             update_status,
+            open_roster,
+            roster_pending,
+            roster_read,
+            roster_save,
+            reveal_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Resto Launcher")

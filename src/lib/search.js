@@ -11,6 +11,8 @@ export function matchSearch(text, searches) {
   const search = searches.find((s) => s.enabled && s.keyword.toLowerCase() === kw);
   if (!search) return null;
   const query = (m[2] || '').trim();
+  // A URL without {query} is a plain link ("price" -> the price sheet): open it as is.
+  if (!search.url.includes('{query}')) return { search, query, url: search.url, direct: true };
   return { search, query, url: query ? buildUrl(search.url, query) : null };
 }
 

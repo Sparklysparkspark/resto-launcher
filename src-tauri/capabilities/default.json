@@ -5,7 +5,8 @@
   "windows": [
     "launcher",
     "settings",
-    "preview"
+    "preview",
+    "roster"
   ],
   "permissions": [
     "core:default",

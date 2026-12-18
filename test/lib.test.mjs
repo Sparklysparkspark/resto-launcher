@@ -68,4 +68,28 @@ test('web search keyword matching', () => {
   assert.equal(matchSearch('dhl', searches).url, null); // keyword alone, no query yet
   assert.equal(matchSearch('dhlx 1', searches), null);
   assert.equal(matchSearch('off thing', searches), null);
+  const link = matchSearch('price', [{ keyword: 'price', url: 'https://x.test/price', enabled: true }]);
+  assert.deepEqual([link.url, link.direct], ['https://x.test/price', true]);
+});
+
+import { parseTurn, turnaround } from '../src/lib/turn.js';
+
+test('turnaround times', () => {
+  assert.equal(parseTurn('turnip'), null);
+  assert.deepEqual(parseTurn('turn'), { days: 0, label: null });
+  assert.deepEqual(parseTurn('turn 3'), { days: 21, label: '3 weeks' });
+  assert.deepEqual(parseTurn('turn 2 days'), { days: 2, label: '2 days' });
+  assert.deepEqual(parseTurn('turn 1 week'), { days: 7, label: '1 week' });
+  // Thursday 12/17/2026: +1w Thu 12/24, +2w Thu 12/31, +3w Thu 01/07
+  const t = turnaround(new Date(2026, 11, 17));
+  assert.equal(t.block, 'We have the following turnaround times\n\n'
+    + '• Rush: 1 week (+30%, needs manager approval) - At your door by 12/24\n'
+    + '• Expedited: 2 weeks (+15%) - At your door by 12/31\n'
+    + '• Standard: 3 weeks - At your door by 01/07');
+  assert.equal(t.placed, 'ordered today');
+  // Ordered Saturday 12/19 -> deliveries land on Saturdays and roll to Monday.
+  const w = turnaround(new Date(2026, 11, 17), 2, '2 days');
+  assert.deepEqual(w.tiers.map((x) => x.date), ['12/28', '01/04', '01/11']);
+  assert.equal(w.tiers[0].longDate, 'Monday, December 28');
+  assert.equal(w.placed, 'ordered 12/19');
 });

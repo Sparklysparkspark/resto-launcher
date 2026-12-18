@@ -5,10 +5,14 @@ A small, fast launcher for Windows and macOS. Press **Alt+Space** (Option+Space 
 | Type | What happens |
 |---|---|
 | `report` | Finds files, folders and apps. **Enter** opens; **Ctrl/⌘+Enter** shows it in its folder |
-| Tap **Shift** | Previews the selected file (images, PDFs, text, video, folder contents). Tap again to close |
+| Tap **Shift** | Big preview of the selected file (Quick Look on Mac; images, PDFs, text, video, folders on Windows). Tap again or Esc to close |
 | Drag a result | Drops the file into an email, Slack, a browser upload, anywhere |
 | `find report` | Same search, but Enter shows the file in its folder |
 | `dhl 1234567890` | Opens DHL tracking for that number. Also `ups`, `fedex`, `usps`, `g`, `maps`, `yt`, plus any you add |
+| `price`, `quote`, `credit`, `fill`, `frf`, `quick` | Open the price sheet, quote builder, credit form, add-on form, FRF form, QuickSales |
+| `stud smith` | Searches Staff Studio |
+| `turn`, `turn 3`, `turn 2 days` | Turnaround times with "at your door by" dates. Enter copies the whole block, a tier copies one line, Ctrl/⌘+Enter copies just the date |
+| `roster`, or `roster indians` | Roster Formatter: drop in an Excel, CSV or PDF roster (or paste text), check the columns, add the SKU, save the Import .xlsx or import-ready .csv to Downloads |
 | `250*1.08`, `15% of 80` | Calculator. Enter copies the answer |
 | `cal` | This month's calendar. `cal next`, `cal march 2027`, then **← →** to flip months, **↑ ↓** for years. Click a day to copy the date |
 | `clip` + space, or **Ctrl+Alt+C** / **⌘⌥C** | Clipboard history. Enter pastes, Ctrl/⌘+S saves an item as a snippet |
@@ -33,6 +37,17 @@ Builds are not code-signed yet, so the OS will warn the first time:
 **Hotkey clashes:** Alt/Option+Space is also Alfred's and PowerToys Run's default. If another app already has it, Settings → General shows a warning; click the hotkey box and press a different combination.
 
 **Chromebooks:** ChromeOS only runs desktop apps inside its Linux container, which cannot see keystrokes, the clipboard, or files outside shared folders. Snippets, clipboard history and the global hotkey won't work there. A Chrome extension is the realistic route for Chromebook users.
+
+## Releasing an update
+
+Installed copies check GitHub Releases for updates (on launch, every 6 hours, and from the tray's **Check for Updates…**).
+
+1. `npm run release 0.2.0`: bumps the version everywhere, commits and tags `v0.2.0`.
+2. `git push && git push --tags`: GitHub Actions builds the Windows and Mac installers, signs the update, and publishes the release.
+
+The update signing key lives at `~/.tauri/resto-launcher.key` and must be saved as the repo secret `TAURI_SIGNING_PRIVATE_KEY`. Back it up: if it's lost, installed copies can't be updated and everyone has to reinstall.
+
+New built-in web searches added in `settings.rs` reach existing installs on their next launch (once; a search a rep deleted stays deleted).
 
 ## Development
 

@@ -52,6 +52,10 @@ pub struct Settings {
     pub file_roots: Vec<String>,
     pub include_apps: bool,
     pub launch_at_login: bool,
+    /// Ids of built-in searches this install has already been given, so new
+    /// ones shipped in an update get added once and deleted ones stay deleted.
+    #[serde(default)]
+    pub seen_searches: Vec<String>,
 }
 
 fn search(keyword: &str, name: &str, url: &str) -> WebSearch {
@@ -73,6 +77,13 @@ impl Default for Settings {
                 snippet("thanks", "Thanks for your order", ";thx", "Hi {cursor},\n\nThanks for your order! I'll send a proof over shortly.\n\nBest,"),
             ],
             searches: vec![
+                search("price", "Price Sheet", "https://employees.resto.co/tool/price-sheet"),
+                search("quote", "Quote Builder", "https://employees.resto.co/tool/quotebuilder"),
+                search("stud", "Staff Studio", "https://employees.resto.co/tool/studio?search={query}&stage=&taskStatus=&paymentState=&assignee=&sort=newest&hasOpenTasks=false"),
+                search("credit", "Credit Form", "https://docs.google.com/forms/d/e/1FAIpQLSdB6saJE7ET57i2fFgvpHbEaXrQ1CfRzhF6B7yBMev50te7wQ/viewform"),
+                search("fill", "Add-on Form", "https://employees.resto.co/tool/forms/addon"),
+                search("frf", "FRF Form", "https://employees.resto.co/tool/forms/frf"),
+                search("quick", "QuickSales", "https://employees.resto.co/tool/quicksales"),
                 search("g", "Google", "https://www.google.com/search?q={query}"),
                 search("dhl", "DHL tracking", "https://www.dhl.com/us-en/home/tracking.html?tracking-id={query}&submit=1"),
                 search("ups", "UPS tracking", "https://www.ups.com/track?tracknum={query}"),
@@ -87,6 +98,7 @@ impl Default for Settings {
             file_roots: vec![],
             include_apps: true,
             launch_at_login: true,
+            seen_searches: vec![],
         }
     }
 }
@@ -94,9 +106,35 @@ impl Default for Settings {
 impl Settings {
     pub fn load(path: &PathBuf) -> (Self, bool) {
         match std::fs::read_to_string(path) {
-            Ok(text) => (serde_json::from_str(&text).unwrap_or_default(), false),
-            Err(_) => (Self::default(), true),
+            Ok(text) => {
+                let mut s: Self = serde_json::from_str(&text).unwrap_or_default();
+                if s.add_new_default_searches() {
+                    let _ = s.save(path);
+                }
+                (s, false)
+            }
+            Err(_) => {
+                let mut s = Self::default();
+                s.add_new_default_searches();
+                (s, true)
+            }
         }
+    }
+
+    /// Add built-in searches this install hasn't been given yet. Returns true if anything changed.
+    pub fn add_new_default_searches(&mut self) -> bool {
+        let mut changed = false;
+        for d in Self::default().searches {
+            if self.seen_searches.contains(&d.id) {
+                continue;
+            }
+            if !self.searches.iter().any(|w| w.keyword.eq_ignore_ascii_case(&d.keyword)) {
+                self.searches.push(d.clone());
+            }
+            self.seen_searches.push(d.id);
+            changed = true;
+        }
+        changed
     }
 
     pub fn save(&self, path: &PathBuf) -> Result<(), String> {
@@ -136,5 +174,19 @@ mod tests {
         assert_eq!(s.hotkey, "Ctrl+Space");
         assert_eq!(s.clipboard_max, 200);
         assert!(s.searches.iter().any(|w| w.keyword == "dhl"));
+    }
+
+    #[test]
+    fn new_default_searches_arrive_once() {
+        // An older install: has dhl, deleted ups, never saw the Resto ones.
+        let mut s = Settings { searches: vec![search("dhl", "DHL", "x"), search("mine", "Mine", "y")], ..Settings::default() };
+        s.seen_searches = vec![];
+        assert!(s.add_new_default_searches());
+        assert!(s.searches.iter().any(|w| w.keyword == "price"));
+        assert_eq!(s.searches.iter().filter(|w| w.keyword == "dhl").count(), 1);
+        // Deleting one afterwards sticks.
+        s.searches.retain(|w| w.keyword != "price");
+        assert!(!s.add_new_default_searches());
+        assert!(!s.searches.iter().any(|w| w.keyword == "price"));
     }
 }
