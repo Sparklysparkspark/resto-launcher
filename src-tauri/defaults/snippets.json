@@ -168,12 +168,6 @@
   "text": "Hey NAME! This is {firstname} from RESTO Athletic, the custom sublimated sportswear company. I hope you're doing well!\n\nLast year we made those JERSEY uniforms for you. Are you interested in new jerseys this year? If so, just send me the details and I'll have our art team create a new mockup for you!\n- {firstname}"
  },
  {
-  "id": "0F9CCB3D-E788-4D50-AF02-B3C2446EB430",
-  "name": "Review Link",
-  "keyword": "qrelink",
-  "text": "Here is the review link! I really do appreciate you taking a few minutes to fill this out NAME! It's been a pleasure working with you and I look forward to working with you in the future as well! \n\nIf you scroll down to the RESTO Athletic you will see reviews and you can leave a review from there! If you mention my name that would be amazing! Thanks again, {firstname} 😊\n\nhttps://www.google.com/search?q=restoathletic&rlz=1C1UEAD_enUS975US975&oq=restoathletic&gs_lcrp=EgZjaHJvbWUqBggAEEUYOzIGCAAQRRg7Mg8IARAuGAoYrwEYxwEYgAQyCQgCEAAYChiABDIGCAMQRRg8MgYIBBBFGDwyBggFEEUYQTIGCAYQRRg8MgYIBxBFGEHSAQg2MTA1ajBqN6gCALACAA&sourceid=chrome&ie=UTF-8#lrd=0x87c0fafb6ac00001:0xd227816e97f0b261,3"
- },
- {
   "id": "F4C77971-49EA-42BC-B08A-C258BB31B9F2",
   "name": "Review Question",
   "keyword": "qrev",

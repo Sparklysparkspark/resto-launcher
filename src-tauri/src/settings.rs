@@ -195,6 +195,15 @@ impl Settings {
             self.builtin_snippets.insert(b.id.clone(), fp);
             changed = true;
         }
+        // Built-ins we've since dropped: remove the rep's copy unless they edited it.
+        let current: std::collections::HashSet<String> = builtin_snippets().into_iter().map(|b| b.id).collect();
+        let dropped: Vec<(String, u64)> =
+            self.builtin_snippets.iter().filter(|(id, _)| !current.contains(*id)).map(|(id, fp)| (id.clone(), *fp)).collect();
+        for (id, given) in dropped {
+            self.snippets.retain(|s| s.id != id || fingerprint(s) != given);
+            self.builtin_snippets.remove(&id);
+            changed = true;
+        }
         changed
     }
 
@@ -282,6 +291,20 @@ mod tests {
         s.snippets.retain(|x| x.id != b);
         s.sync_builtin_snippets();
         assert!(!s.snippets.iter().any(|x| x.id == b));
+
+        // A built-in we stop shipping: removed if unedited, kept if edited.
+        let mut s2 = Settings::default();
+        s2.sync_builtin_snippets();
+        let gone = Snippet { id: "retired-1".into(), name: "Old".into(), keyword: "qold".into(), text: "old".into(), ..builtins[0].clone() };
+        let mine = Snippet { id: "retired-2".into(), name: "Old 2".into(), keyword: "qold2".into(), text: "old 2".into(), ..builtins[0].clone() };
+        s2.builtin_snippets.insert(gone.id.clone(), fingerprint(&gone));
+        s2.builtin_snippets.insert(mine.id.clone(), fingerprint(&mine));
+        s2.snippets.push(gone);
+        s2.snippets.push(Snippet { text: "edited".into(), ..mine });
+        assert!(s2.sync_builtin_snippets());
+        assert!(!s2.snippets.iter().any(|x| x.id == "retired-1"));
+        assert!(s2.snippets.iter().any(|x| x.id == "retired-2"));
+        assert!(!s2.builtin_snippets.contains_key("retired-1") && !s2.builtin_snippets.contains_key("retired-2"));
 
         // An old import with the same id (pre-sync install) is replaced, attachments kept.
         let mut old = Settings::default();
