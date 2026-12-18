@@ -70,6 +70,24 @@ fn set_update_status(app: &AppHandle, status: updater::UpdateStatus) {
     let _ = app.emit("update-status", status);
 }
 
+/// macOS: opened straight from the installer window (or a quarantined copy
+/// macOS runs from a temporary spot). Permissions granted there don't carry
+/// over to the copy in Applications, so ask the rep to move it first.
+#[cfg(target_os = "macos")]
+fn warn_if_not_installed(app: &AppHandle) -> bool {
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    if !(exe.starts_with("/Volumes/") || exe.contains("/AppTranslocation/")) {
+        return false;
+    }
+    use tauri_plugin_dialog::DialogExt;
+    let app2 = app.clone();
+    app.dialog()
+        .message("Drag Resto Launcher into your Applications folder, then open it from there.\n\nIf you open it from the installer window, the Mac permissions you turn on won't stick.")
+        .title("Move Resto Launcher to Applications")
+        .show(move |_| app2.exit(0));
+    true
+}
+
 /// Tray menu: install if an update is known, otherwise check and say what happened.
 fn tray_update_clicked(app: &AppHandle) {
     let app = app.clone();
@@ -1014,7 +1032,14 @@ fn main() {
                 },
             );
 
-            start_keyhook(&handle);
+            // Don't ask for permissions from a copy that isn't installed.
+            #[cfg(target_os = "macos")]
+            let not_installed = warn_if_not_installed(&handle);
+            #[cfg(not(target_os = "macos"))]
+            let not_installed = false;
+            if !not_installed {
+                start_keyhook(&handle);
+            }
             updater::start_background_checks(&handle);
 
             // Tray / menu bar icon.
@@ -1067,7 +1092,7 @@ fn main() {
                 });
             }
 
-            if first_run {
+            if first_run && !not_installed {
                 open_settings_window(&handle);
             }
             Ok(())
