@@ -181,7 +181,7 @@ function snippetItem(s) {
     run: async () => { await invoke('snippet_paste', { id: s.id }); },
     preview: (el) => {
       const html = esc(s.text).replace(/\{(longdate|datetime|date|time|clipboard|cursor|snippet:[^}]+)\}/g, '<span class="ph">{$1}</span>');
-      el.innerHTML = `<div class="media"><pre>${html}</pre></div><div class="meta"><div class="name">${esc(s.name || 'Snippet')}</div><div>Keyword: ${esc(s.keyword || '(none)')}</div></div>`;
+      el.innerHTML = `<div class="media"><pre>${html}</pre></div><div class="meta"><div class="name">${esc(s.name || 'Snippet')}</div><div>Keyword: ${esc(s.keyword || '(none)')}</div>${s.attachments?.length ? `<div>Attaches: ${esc(s.attachments.map((p) => p.split(/[\\/]/).pop()).join(', '))}</div>` : ''}</div>`;
     },
   };
 }

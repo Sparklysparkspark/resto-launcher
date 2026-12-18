@@ -135,7 +135,7 @@ function renderSnippetList() {
   const f = $('snip-filter').value.trim().toLowerCase();
   const list = S.snippets.filter((s) => !f || [s.name, s.keyword, s.text].some((v) => v.toLowerCase().includes(f)));
   $('snip-list').innerHTML = list
-    .map((s) => `<li data-id="${esc(s.id)}" class="${s.id === selectedSnippet ? 'on' : ''}"><span class="n">${esc(s.name || 'Untitled')}</span><span class="k">${esc(s.keyword)}</span></li>`)
+    .map((s) => `<li data-id="${esc(s.id)}" class="${s.id === selectedSnippet ? 'on' : ''}"><span class="n">${esc(s.name || 'Untitled')}${s.attachments?.length ? `<span class="clip" title="${s.attachments.length} attachment(s)">📎</span>` : ''}</span><span class="k">${esc(s.keyword)}</span></li>`)
     .join('') || '<li class="help">No snippets yet</li>';
   $('snip-list').querySelectorAll('li[data-id]').forEach((li) => (li.onclick = () => selectSnippet(li.dataset.id)));
 }
@@ -150,6 +150,7 @@ function selectSnippet(id) {
     $('snip-keyword').value = s.keyword;
     $('snip-text').value = s.text;
     checkKeyword(s);
+    renderAttachments(s);
   }
   renderSnippetList();
 }
@@ -162,6 +163,30 @@ function checkKeyword(s) {
   if (dupe) msg = `“${dupe.name || 'Another snippet'}” already uses this keyword.`;
   warn.hidden = !msg;
   warn.textContent = msg;
+}
+
+const baseName = (p) => p.split(/[\\/]/).pop();
+
+async function renderAttachments(s) {
+  const files = s.attachments || [];
+  const exist = files.length ? await invoke('paths_exist', { paths: files }) : [];
+  $('snip-files').innerHTML = files.map((p, i) => `<li class="${exist[i] ? '' : 'missing'}" title="${esc(p)}">
+      <span class="fname">${esc(baseName(p))}${exist[i] ? '' : ' (missing, attach it again)'}</span>
+      <button data-show="${i}">Show</button><button data-del="${i}" class="danger">Remove</button></li>`).join('');
+}
+
+async function attachFiles(paths) {
+  const s = currentSnippet();
+  if (!s || !paths?.length) return;
+  try {
+    const stored = await invoke('snippet_attach', { paths });
+    s.attachments = [...(s.attachments || []), ...stored];
+    renderAttachments(s);
+    renderSnippetList();
+    changed();
+  } catch (e) {
+    alert(e);
+  }
 }
 
 function currentSnippet() {
@@ -205,6 +230,26 @@ function bindSnippets() {
       ta.focus();
       ta.dispatchEvent(new Event('input'));
     };
+  });
+  $('snip-attach').onclick = async () => {
+    const picked = await invoke('plugin:dialog|open', { options: { multiple: true, title: 'Attach files to this snippet' } });
+    attachFiles(Array.isArray(picked) ? picked : picked ? [picked] : []);
+  };
+  $('snip-files').onclick = (e) => {
+    const s = currentSnippet();
+    if (!s) return;
+    const { show, del } = e.target.dataset;
+    if (show !== undefined) invoke('reveal_path', { path: s.attachments[show] });
+    if (del !== undefined) {
+      s.attachments.splice(Number(del), 1);
+      renderAttachments(s);
+      renderSnippetList();
+      changed();
+    }
+  };
+  // Files dropped on the window while a snippet is open get attached to it.
+  window.__TAURI__.webview.getCurrentWebview().onDragDropEvent((e) => {
+    if (e.payload.type === 'drop' && !$('tab-snippets').hidden && !$('snip-editor').hidden) attachFiles(e.payload.paths);
   });
   $('snip-import').onclick = () => importFile('snippets');
   $('snip-export').onclick = () => exportData('snippets');

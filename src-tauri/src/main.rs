@@ -16,7 +16,7 @@ use expander::Expander;
 use keyhook::{KeyEvent, INJECTING};
 use serde_json::Value;
 use settings::Settings;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
@@ -183,7 +183,26 @@ fn toggle_launcher(app: &AppHandle, mode: &str) {
 }
 
 /// Hide the launcher, then press Cmd/Ctrl+V in whatever app is now in front.
+/// Paste a snippet's attached files after its text. Call with INJECTING set.
+fn paste_attachments(paths: &[String]) {
+    let files: Vec<String> = paths.iter().filter(|p| Path::new(p).exists()).cloned().collect();
+    if files.is_empty() {
+        return;
+    }
+    // Let the app finish taking the text paste before the clipboard changes.
+    std::thread::sleep(Duration::from_millis(250));
+    if clipboard::set_files(&files).is_ok() {
+        std::thread::sleep(Duration::from_millis(60));
+        keyhook::send_paste();
+        std::thread::sleep(Duration::from_millis(300));
+    }
+}
+
 fn paste_into_front_app(app: &AppHandle) -> &'static str {
+    paste_into_front_app_with(app, vec![])
+}
+
+fn paste_into_front_app_with(app: &AppHandle, attachments: Vec<String>) -> &'static str {
     hide_launcher_inner(app);
     // Even with Settings open, the paste must go to the app the user came from.
     #[cfg(target_os = "macos")]
@@ -191,11 +210,15 @@ fn paste_into_front_app(app: &AppHandle) -> &'static str {
     if !keyhook::accessibility_trusted(true) {
         return "copied";
     }
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(200));
         INJECTING.store(true, Ordering::SeqCst);
         keyhook::send_paste();
         std::thread::sleep(Duration::from_millis(60));
+        if !attachments.is_empty() {
+            clipboard::suppress_for(2500);
+            paste_attachments(&attachments);
+        }
         INJECTING.store(false, Ordering::SeqCst);
     });
     "pasted"
@@ -336,7 +359,7 @@ fn expand_in_place(snippet: &settings::Snippet, snippets: &[settings::Snippet]) 
         _ => String::new(),
     };
     let r = expander::render(&snippet.text, &clip_text, chrono::Local::now(), snippets);
-    clipboard::suppress_for(2000);
+    clipboard::suppress_for(if snippet.attachments.is_empty() { 2000 } else { 3500 });
     INJECTING.store(true, Ordering::SeqCst);
     std::thread::sleep(Duration::from_millis(30));
     for _ in 0..snippet.keyword.chars().count() {
@@ -352,6 +375,7 @@ fn expand_in_place(snippet: &settings::Snippet, snippets: &[settings::Snippet]) 
             std::thread::sleep(Duration::from_millis(2));
         }
     }
+    paste_attachments(&snippet.attachments);
     std::thread::sleep(Duration::from_millis(40));
     INJECTING.store(false, Ordering::SeqCst);
     // Give the target app time to read the clipboard before putting the old contents back.
@@ -551,6 +575,9 @@ fn save_settings(app: AppHandle, st: State, settings: Settings) -> Result<Vec<St
     settings.save(&st.settings_path)?;
     *st.settings.lock().unwrap() = settings.clone();
     st.expander.lock().unwrap().set_snippets(&settings.snippets);
+    if old.snippets != settings.snippets {
+        prune_attachments(&app, &settings);
+    }
     if old.hotkey != settings.hotkey || old.clipboard_hotkey != settings.clipboard_hotkey {
         apply_hotkeys(&app, &settings);
     }
@@ -703,7 +730,51 @@ fn snippet_paste(app: AppHandle, st: State, id: String) -> Result<&'static str, 
     };
     let r = expander::render(&snip.text, &clip_text, chrono::Local::now(), &all);
     clipboard::set_text(&r.text)?;
-    Ok(paste_into_front_app(&app))
+    Ok(paste_into_front_app_with(&app, snip.attachments.clone()))
+}
+
+fn attachments_dir(app: &AppHandle) -> PathBuf {
+    app.path().app_data_dir().unwrap_or_else(|_| settings::home_dir()).join("snippet-files")
+}
+
+/// Copy picked files into the app's data folder (one subfolder each, so the
+/// attachment keeps its original file name) and return the stored paths.
+#[tauri::command]
+async fn snippet_attach(app: AppHandle, paths: Vec<String>) -> Result<Vec<String>, String> {
+    let root = attachments_dir(&app);
+    let mut out = vec![];
+    for (i, p) in paths.iter().enumerate() {
+        let src = Path::new(p);
+        if !src.is_file() {
+            return Err(format!("“{}” isn't a file (folders can't be attached).", src.display()));
+        }
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let dir = root.join(format!("{stamp}-{i}"));
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let dest = dir.join(src.file_name().ok_or("Bad file name")?);
+        std::fs::copy(src, &dest).map_err(|e| format!("Couldn't copy {}: {e}", src.display()))?;
+        out.push(dest.to_string_lossy().into_owned());
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn paths_exist(paths: Vec<String>) -> Vec<bool> {
+    paths.iter().map(|p| Path::new(p).exists()).collect()
+}
+
+/// Delete stored attachment copies no snippet uses any more.
+fn prune_attachments(app: &AppHandle, s: &Settings) {
+    let root = attachments_dir(app);
+    let Ok(entries) = std::fs::read_dir(&root) else { return };
+    let used: std::collections::HashSet<PathBuf> =
+        s.snippets.iter().flat_map(|x| x.attachments.iter()).filter_map(|p| Path::new(p).parent().map(Path::to_path_buf)).collect();
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() && !used.contains(&p) {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
 }
 
 #[tauri::command]
@@ -788,9 +859,10 @@ fn open_permission_settings(app: AppHandle, kind: String) {
 fn export_data(app: AppHandle, st: State, kind: String) -> Result<String, String> {
     let s = st.settings.lock().unwrap().clone();
     let value = match kind.as_str() {
-        "snippets" => serde_json::json!({ "snippets": s.snippets }),
+        // Attachments are files on this computer; exports carry the text only.
+        "snippets" => serde_json::json!({ "snippets": s.snippets.iter().map(|x| settings::Snippet { attachments: vec![], ..x.clone() }).collect::<Vec<_>>() }),
         "searches" => serde_json::json!({ "searches": s.searches }),
-        _ => serde_json::json!({ "snippets": s.snippets, "searches": s.searches }),
+        _ => serde_json::json!({ "snippets": s.snippets.iter().map(|x| settings::Snippet { attachments: vec![], ..x.clone() }).collect::<Vec<_>>(), "searches": s.searches }),
     };
     let dir = app.path().download_dir().unwrap_or_else(|_| settings::home_dir());
     let path = dir.join(format!("resto-launcher-{kind}.json"));
@@ -981,6 +1053,8 @@ fn main() {
             check_for_updates,
             install_update,
             update_status,
+            snippet_attach,
+            paths_exist,
             open_roster,
             roster_pending,
             roster_read,

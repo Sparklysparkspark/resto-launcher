@@ -112,7 +112,7 @@ mod tests {
     use chrono::TimeZone;
 
     fn snip(keyword: &str, text: &str) -> Snippet {
-        Snippet { id: keyword.into(), name: keyword.into(), keyword: keyword.into(), text: text.into() }
+        Snippet { id: keyword.into(), name: keyword.into(), keyword: keyword.into(), text: text.into(), attachments: vec![] }
     }
 
     fn typed(e: &mut Expander, s: &str) -> Option<Snippet> {

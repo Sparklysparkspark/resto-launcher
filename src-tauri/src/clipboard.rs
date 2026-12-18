@@ -275,6 +275,12 @@ pub fn set_text(text: &str) -> Result<(), String> {
     arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).map_err(|e| e.to_string())
 }
 
+/// Put files on the clipboard the way Explorer/Finder "Copy" does, so pasting
+/// attaches them (email, Slack, Teams) instead of inserting image pixels.
+pub fn set_files(paths: &[String]) -> Result<(), String> {
+    arboard::Clipboard::new().and_then(|mut c| c.set().file_list(paths)).map_err(|e| e.to_string())
+}
+
 pub fn set_image_file(path: &str) -> Result<(), String> {
     let img = image::open(path).map_err(|e| e.to_string())?.to_rgba8();
     let (w, h) = img.dimensions();

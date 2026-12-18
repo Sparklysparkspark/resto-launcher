@@ -11,11 +11,15 @@ pub struct Snippet {
     pub name: String,
     pub keyword: String,
     pub text: String,
+    /// Files pasted after the text, so they arrive as attachments. These are
+    /// copies kept in the app's data folder (see `snippet_attach`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<String>,
 }
 
 impl Default for Snippet {
     fn default() -> Self {
-        Self { id: String::new(), name: String::new(), keyword: String::new(), text: String::new() }
+        Self { id: String::new(), name: String::new(), keyword: String::new(), text: String::new(), attachments: vec![] }
     }
 }
 
@@ -63,7 +67,7 @@ fn search(keyword: &str, name: &str, url: &str) -> WebSearch {
 }
 
 fn snippet(id: &str, name: &str, keyword: &str, text: &str) -> Snippet {
-    Snippet { id: id.into(), name: name.into(), keyword: keyword.into(), text: text.into() }
+    Snippet { id: id.into(), name: name.into(), keyword: keyword.into(), text: text.into(), attachments: vec![] }
 }
 
 impl Default for Settings {
