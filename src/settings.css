@@ -142,3 +142,4 @@ h2 { font: 700 20px/1.1 var(--heading); letter-spacing: 0.02em; text-transform: 
 .me-box h2 { margin-top: 0; }
 .me-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 #me-example:empty { display: none; }
+.me-box > .help { margin: 0 0 12px; }
