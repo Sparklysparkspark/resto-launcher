@@ -9,7 +9,7 @@
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSResponder, NSWindow};
+use objc2_app_kit::{NSResponder, NSWindow, NSWindowCollectionBehavior};
 use objc2_foundation::{NSInteger, NSString, NSURL};
 use objc2_quick_look_ui::{QLPreviewItem, QLPreviewPanel, QLPreviewPanelDataSource};
 use std::cell::RefCell;
@@ -125,9 +125,36 @@ pub fn show(ns_window: *mut c_void, path: &str) -> bool {
         p.setCurrentPreviewItemIndex(0);
         // Above the launcher, which is itself an always-on-top window.
         p.setLevel(window.level() + 1);
+        p.setCollectionBehavior(over_everything());
         p.orderFront(None);
+        // Keep typing in the launcher: arrows move the selection, Shift/Esc close.
+        window.makeKeyWindow();
     }
     true
+}
+
+/// Visible on every Space, including over full-screen apps.
+fn over_everything() -> NSWindowCollectionBehavior {
+    NSWindowCollectionBehavior::CanJoinAllSpaces
+        | NSWindowCollectionBehavior::FullScreenAuxiliary
+        | NSWindowCollectionBehavior::IgnoresCycle
+}
+
+/// Let the launcher open on top of full-screen apps, like Spotlight and Alfred.
+pub fn float_over_fullscreen(ns_window: *mut c_void) {
+    if ns_window.is_null() || mtm().is_none() {
+        return;
+    }
+    let window: &NSWindow = unsafe { &*(ns_window as *const NSWindow) };
+    window.setCollectionBehavior(over_everything());
+    // Above full-screen windows and the menu bar.
+    window.setLevel(objc2_app_kit::NSPopUpMenuWindowLevel);
+}
+
+/// True when the Quick Look panel has keyboard focus (the rep clicked it).
+pub fn has_focus() -> bool {
+    let Some(mtm) = mtm() else { return false };
+    unsafe { QLPreviewPanel::sharedPreviewPanelExists(mtm) && panel(mtm).is_some_and(|p| p.isKeyWindow()) }
 }
 
 /// Point an open panel at a different file (arrow keys in the launcher).

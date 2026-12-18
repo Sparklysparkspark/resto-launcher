@@ -323,7 +323,6 @@ function enterMode(m) {
   input.value = '';
   chip.textContent = m === 'clipboard' ? 'Clipboard' : 'Snippets';
   chip.hidden = false;
-  input.placeholder = m === 'clipboard' ? 'Filter clipboard history' : 'Filter snippets';
   refresh();
 }
 
@@ -331,7 +330,6 @@ function exitMode() {
   mode = null;
   previewOpen = false;
   chip.hidden = true;
-  input.placeholder = 'Search files, type a keyword, or do math';
   refresh();
 }
 
@@ -598,7 +596,7 @@ listen('launcher-show', async (e) => {
   input.value = '';
   lastSize = '';
   if (e.payload === 'clipboard') enterMode('clipboard');
-  else { mode = null; chip.hidden = true; input.placeholder = 'Search files, type a keyword, or do math'; refresh(); }
+  else { mode = null; chip.hidden = true; refresh(); }
   input.focus();
 });
 listen('clips-changed', () => { if (mode === 'clipboard') refresh(); });

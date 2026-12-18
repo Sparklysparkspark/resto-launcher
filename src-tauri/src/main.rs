@@ -150,6 +150,8 @@ fn show_launcher(app: &AppHandle, mode: &str) {
     position_on_active_monitor(app, &w);
     st.launcher_visible.store(true, Ordering::SeqCst);
     let _ = w.emit_to(LAUNCHER, "launcher-show", mode);
+    #[cfg(target_os = "macos")]
+    quicklook::float_over_fullscreen(w.ns_window().unwrap_or(std::ptr::null_mut()));
     let _ = w.show();
     let _ = w.set_focus();
 }
@@ -169,6 +171,26 @@ fn hide_launcher_inner(app: &AppHandle) {
             let _ = app.hide();
         }
     }
+}
+
+/// The launcher lost focus: hide it, like a menu, unless focus only moved
+/// to our own Quick Look panel or came straight back.
+fn hide_if_focus_left(app: &AppHandle) {
+    let st = state(app);
+    if !st.launcher_visible.load(Ordering::SeqCst) || st.dragging.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(w) = launcher(app) else { return };
+    if w.is_focused().unwrap_or(false) {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    if quicklook::has_focus() {
+        return;
+    }
+    preview_close_inner(app);
+    let _ = w.hide();
+    st.launcher_visible.store(false, Ordering::SeqCst);
 }
 
 fn toggle_launcher(app: &AppHandle, mode: &str) {
@@ -1033,14 +1055,14 @@ fn main() {
                 let h = handle.clone();
                 w.on_window_event(move |e| {
                     if let WindowEvent::Focused(false) = e {
-                        let st = state(&h);
-                        if st.launcher_visible.load(Ordering::SeqCst) && !st.dragging.load(Ordering::SeqCst) {
-                            preview_close_inner(&h);
-                            if let Some(w) = launcher(&h) {
-                                let _ = w.hide();
-                            }
-                            st.launcher_visible.store(false, Ordering::SeqCst);
-                        }
+                        // Opening Quick Look can briefly take focus from the launcher.
+                        // Wait a moment and only hide if focus really went elsewhere.
+                        let h2 = h.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(Duration::from_millis(150));
+                            let h3 = h2.clone();
+                            let _ = h2.run_on_main_thread(move || hide_if_focus_left(&h3));
+                        });
                     }
                 });
             }
